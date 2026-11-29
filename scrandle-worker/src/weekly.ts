@@ -1,8 +1,4 @@
-import {
-  allowedMentions,
-  ARCHIVE_AFTER_THREE_DAYS,
-  openThread,
-} from "./discord";
+import { postToDigest } from "./digest";
 import { getState, setState } from "./db";
 import { dishFocus, dishUrl } from "./images";
 import { parseWeekdays } from "./schedule";
@@ -177,19 +173,13 @@ export async function postWeeklyIfDue(
 
   await putJson(env, WEEKLY_CURRENT_KEY, body);
 
-  // The thread is where scores go, so they sit in one place instead of
-  // scattering down the channel.
-  await openThread(
-    env,
-    {
-      content:
-        `**Scrandle #${number} is up.** ${puzzle.rounds.length} pairs off the board — ` +
-        `pick the plate the channel rated higher. Post your score in the thread.\n${env.WEEKLY_URL}`,
-      allowed_mentions: allowedMentions(env),
-    },
-    `Scrandle #${number}`,
-    ARCHIVE_AFTER_THREE_DAYS
-  );
+  // Into the morning thread with everything else, and scores go there too
+  // rather than scattering down the channel.
+  await postToDigest(env, now, `Scrandle #${number}`, {
+    content:
+      `**Scrandle #${number} is up.** ${puzzle.rounds.length} pairs off the board — ` +
+      `pick the plate the channel rated higher. Post your score here.\n${env.WEEKLY_URL}`,
+  });
 
   const recentRaw = await getState(env, "weekly_recent");
   const recent: number[][] = recentRaw ? JSON.parse(recentRaw) : [];

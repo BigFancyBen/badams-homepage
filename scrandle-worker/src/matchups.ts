@@ -1,23 +1,17 @@
 import {
   ACCENT,
-  ARCHIVE_AFTER_A_DAY,
-  ARCHIVE_AFTER_THREE_DAYS,
   WIN,
   allowedMentions,
   ballotEmbed,
-  discardThread,
   editMessage,
   escapeMarkdown,
   logToDiscord,
   messageUrl,
-  openThread,
-  postMessage,
-  replyTo,
   sourceLink,
   uploadEmbed,
-  type Thread,
   type Upload,
 } from "./discord";
+import { postToDigest } from "./digest";
 import {
   chefStandings,
   countOpenStandardMatchups,
@@ -30,7 +24,6 @@ import {
   getState,
   heldDishIds,
   playerName,
-  resultThreadFor,
   setState,
   tallyVotes,
   voteBreakdown,
@@ -46,7 +39,6 @@ import {
 import { pickPair } from "./matchmaking";
 import { overtakeLines, overtakes, standingsRows } from "./standings";
 import {
-  dayLabel,
   drinkCadence,
   nextPostTime,
   parsePerSlot,
@@ -55,7 +47,7 @@ import {
   postSlotKey,
   weeklySlotDue,
 } from "./schedule";
-import type { Dish, DiscordMessage, Env, Matchup } from "./types";
+import type { Dish, Env, Matchup } from "./types";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -75,10 +67,9 @@ function voteButtons(matchupId: number) {
  * Creates the row, renders the card against its id, posts it, and records the
  * message. Shared by the everyday matchup and the bonuses.
  *
- * `threadId` is where the card goes when it is not the channel: the 9am batch
- * posts its five into a thread of their own (see postMatchupIfDue). It is
- * written on the row as well, because every later edit of the card and every
- * link to it has to know which channel it is actually in.
+ * The card goes into the half-day's thread (see digest.ts), and the thread is
+ * written on the row: every later edit of the card and every link to it has
+ * to know which channel it is actually in.
  */
 async function createAndPost(
   env: Env,
@@ -88,14 +79,14 @@ async function createAndPost(
   {
     preamble = "",
     bonus = false,
-    threadId = null,
-  }: { preamble?: string; bonus?: boolean; threadId?: string | null } = {}
+    item = "a matchup",
+  }: { preamble?: string; bonus?: boolean; item?: string } = {}
 ): Promise<void> {
   const inserted = await env.DB.prepare(
-    "INSERT INTO matchups (dish_a_id, dish_b_id, created_at, closes_at, bonus, thread_id) " +
-      "VALUES (?, ?, ?, ?, ?, ?) RETURNING id"
+    "INSERT INTO matchups (dish_a_id, dish_b_id, created_at, closes_at, bonus) " +
+      "VALUES (?, ?, ?, ?, ?) RETURNING id"
   )
-    .bind(pair.a.id, pair.b.id, now, closesAt, bonus ? 1 : 0, threadId)
+    .bind(pair.a.id, pair.b.id, now, closesAt, bonus ? 1 : 0)
     .first<{ id: number }>();
 
   if (!inserted) throw new Error("Failed to create matchup row");
@@ -124,21 +115,23 @@ async function createAndPost(
     // question and the matchup number. The place bonus is the exception: it
     // runs beside an ordinary matchup, so it has to say which one it is.
     const links = `${sourceLink(env, pair.a, "#1")} · ${sourceLink(env, pair.b, "#2")}`;
-    const message = await postMessage(
+    const { message, threadId } = await postToDigest(
       env,
+      now,
+      item,
       {
         content: preamble ? `${preamble}
 ${links}` : links,
         embeds: image ? [uploadEmbed(image, ACCENT)] : [],
         components: voteButtons(matchupId),
-        allowed_mentions: allowedMentions(env),
       },
-      threadId ?? undefined,
       image ? [image] : []
     );
 
-    await env.DB.prepare("UPDATE matchups SET message_id = ? WHERE id = ?")
-      .bind(message.id, matchupId)
+    await env.DB.prepare(
+      "UPDATE matchups SET message_id = ?, thread_id = ? WHERE id = ?"
+    )
+      .bind(message.id, threadId, matchupId)
       .run();
   } catch (error) {
     await env.DB.prepare("DELETE FROM matchups WHERE id = ?").bind(matchupId).run();
@@ -177,18 +170,9 @@ export function postDrawnPair(
  * one hour leaves each of them open until the same hour tomorrow. Nobody has to
  * be in the channel at the right moment to get a vote in.
  *
- * And in a thread rather than on the channel floor. Five cards is five posts,
- * and a day later their results are five more, in a channel that exists for
- * people to post their dinner in. So the batch goes out as one message that
- * opens a thread, and the cards go inside it; the results do the same when
- * they close (see postResult). The channel sees one post for the day's
- * cooking and one for its results, and each is a door to the rest.
- *
- * The thread is opened on the first pair drawn, not before — a draw that comes
- * up empty must not leave a headline over nothing — and taken down again if
- * the first card then fails to post. A bonus (`overlap`) stays on the channel
- * floor: it is one card running beside the batch, and a thread for one card
- * is a door with nothing behind it.
+ * And in the morning thread rather than on the channel floor, beside the
+ * results of yesterday's five and whatever else the morning brings — see
+ * digest.ts.
  */
 export async function postMatchupIfDue(
   env: Env,
@@ -260,7 +244,6 @@ export async function postMatchupIfDue(
 
   let posted = 0;
   let failure: unknown = null;
-  let thread: Thread | null = null;
 
   for (let i = 0; i < wanted; i++) {
     const pair = await pickPair(env, { exclude: liveDishIds });
@@ -269,19 +252,11 @@ export async function postMatchupIfDue(
     if (!pair) break;
 
     try {
-      // The thread goes up with the first card, once there is a card to put in
-      // it. Inside the try, because the starter post can fail the same way a
-      // card can, and for the same reasons.
-      if (!overlap && !thread) {
-        thread = await openBatchThread(env, now, closesAt);
-      }
-
       // A forced overlap is a bonus — it runs beside the scheduled batch on a
       // window of its own, and `countOpenStandardMatchups` has to keep
       // ignoring it tomorrow as well as today.
       await createAndPost(env, pair, now, closesAt, {
         bonus: overlap,
-        threadId: thread?.id,
       });
     } catch (error) {
       // Stop rather than carry on. Whatever broke this one — Discord refusing
@@ -310,13 +285,7 @@ export async function postMatchupIfDue(
   // or D1 outage behind a quiet day. Otherwise the draw simply came up empty,
   // and the slot is not spent: leave the marker alone so a later tick on the
   // same named hour can try again.
-  //
-  // A thread that opened for a card that never arrived comes down again. Left
-  // up, the channel would carry a headline for the day's cooking with an
-  // empty thread under it, and the retry on the next tick would put up a
-  // second one beside it.
   if (posted === 0) {
-    if (thread) await discardThread(env, thread);
     if (failure) throw failure;
     return false;
   }
@@ -327,53 +296,6 @@ export async function postMatchupIfDue(
   if (!overlap) await setState(env, "last_matchup_slot", postSlotKey(now));
 
   return true;
-}
-
-/**
- * The thread the day's cards go in, hung off one message in the channel.
- *
- * Named for the day, so the sidebar reads as a calendar and the results thread
- * that follows it a day later pairs up by name. The starter carries the one
- * thing the cards do not: when they all shut, as a Discord timestamp so it
- * reads in everyone's own clock. No ping, for the reason the cards never
- * pinged — see postMatchupIfDue.
- *
- * Three days on the idle timer rather than one. The cards are edited when they
- * close, a day after they went up, and Discord's timer counts messages only —
- * a day of button clicks is a day of silence to it, and an edit into an
- * archived thread is refused.
- */
-function openBatchThread(env: Env, now: number, closesAt: number): Promise<Thread> {
-  const day = dayLabel(now, env.LOCAL_TIME_ZONE);
-  return openThread(
-    env,
-    {
-      content:
-        `**Cooking — ${day}.** The day's matchups are in the thread. ` +
-        `Voting closes <t:${Math.floor(closesAt / 1000)}:f>.`,
-      allowed_mentions: allowedMentions(env),
-    },
-    `Cooking — ${day}`,
-    ARCHIVE_AFTER_THREE_DAYS
-  );
-}
-
-/**
- * The thread a batch's results go in. Named for the day the cards went up,
- * not the day they closed — that is the thread it answers, and the two should
- * read as a pair.
- */
-function openResultsThread(env: Env, matchup: Matchup): Promise<Thread> {
-  const day = dayLabel(matchup.created_at, env.LOCAL_TIME_ZONE);
-  return openThread(
-    env,
-    {
-      content: `**Results — ${day}.** Who took what is in the thread.`,
-      allowed_mentions: allowedMentions(env),
-    },
-    `Results — ${day}`,
-    ARCHIVE_AFTER_A_DAY
-  );
 }
 
 interface BonusSchedule {
@@ -393,6 +315,8 @@ interface BonusSchedule {
   slotState: string;
   /** The line above the two jump links, saying which bonus this is. */
   preamble: string;
+  /** What the thread's headline calls it. */
+  item: string;
 }
 
 /**
@@ -447,6 +371,7 @@ async function postBonusMatchupIfDue(
   await createAndPost(env, pair, now, now + schedule.windowHours * HOUR, {
     preamble: schedule.preamble,
     bonus: true,
+    item: schedule.item,
   });
 
   await setState(env, schedule.slotState, postSlotKey(now));
@@ -492,9 +417,10 @@ export async function postDrinkMatchupIfDue(
       weekdays,
       hourUtc,
       minute: 0,
-      windowHours: Number(env.DRINK_WINDOW_HOURS || "22"),
+      windowHours: Number(env.DRINK_WINDOW_HOURS || "24"),
       slotState: "last_drink_slot",
-      preamble: "Happy hour — drink vs drink.",
+      preamble: "Drink vs drink.",
+      item: "a drink matchup",
     },
     force
   );
@@ -612,18 +538,15 @@ async function closeOne(env: Env, matchup: Matchup, now: number): Promise<void> 
 
   const log = await voteLog(env, matchup, dishA, dishB);
 
-  // A result in the results thread cannot reply to its card — Discord only
-  // replies within a channel, and the card is in the cooking thread or on the
-  // floor, never in the results thread — so the way back up to the
-  // photographs is a link in the text instead. A bonus's result stays on the
-  // floor beside its card, where the reply header does that job and the link
-  // would say it twice.
+  // The result goes into today's thread and the card is in yesterday's, and
+  // Discord only replies within one channel — so the way back up to the
+  // photographs is a link in the text instead.
   const back =
-    !matchup.bonus && matchup.message_id
+    matchup.message_id
       ? ` [Back to the card.](${messageUrl(env, matchup.message_id, matchup.thread_id ?? undefined)})`
       : "";
 
-  await postResult(env, matchup, {
+  await postResult(env, matchup, now, {
     content:
       `**Matchup #${matchup.id} — the result.** ${winner}\n` +
       `${total} ${total === 1 ? "vote" : "votes"}.${back}\n` +
@@ -644,9 +567,9 @@ async function closeOne(env: Env, matchup: Matchup, now: number): Promise<void> 
  * thought to scroll up ever saw who won. A new post is the only thing Discord
  * will actually put in front of anybody.
  *
- * It replies to the card, which is what keeps the two tied together in both
- * directions: Discord's reply header jumps up to the photographs, and the edit
- * below jumps back down to the result.
+ * The link in the text and the edit below tie the two together in both
+ * directions: one jumps up to the photographs, the other back down to the
+ * result.
  *
  * The order matters. The row is closed by the time this runs and cron does not
  * retry, so a failure here is a result nobody ever sees — the post goes first
@@ -654,36 +577,19 @@ async function closeOne(env: Env, matchup: Matchup, now: number): Promise<void> 
  * already inert: a click on a closed matchup is turned away by the interaction
  * handler, which reads the row rather than the message.
  *
- * An everyday matchup gets its result in a results thread rather than on the
- * channel floor — the five of a batch close in one tick and share one, found
- * through the close they share (see resultThreadFor) and opened by whichever
- * of them closes first. That holds whether or not the cards themselves went
- * to a thread: a batch that went up before the threads existed, or whose
- * cards were posted to the floor by hand, still closes as five reveals at
- * once, and five reveals is what the thread is for. A bonus is one card on
- * the floor and gets its result there as before, replying to the card.
+ * Every result goes into the current half-day's thread — see digest.ts.
  */
 async function postResult(
   env: Env,
   matchup: Matchup,
+  now: number,
   { files, ...body }: { content: string; embeds: unknown[]; files: Upload[] }
-): Promise<{ message: DiscordMessage; threadId: string | null }> {
-  let resultThreadId: string | null = null;
-  if (!matchup.bonus) {
-    resultThreadId =
-      (await resultThreadFor(env, matchup.closes_at)) ??
-      (await openResultsThread(env, matchup)).id;
-  }
-
-  const result = await postMessage(
+): Promise<void> {
+  const { message: result, threadId: resultThreadId } = await postToDigest(
     env,
-    {
-      ...body,
-      allowed_mentions: allowedMentions(env),
-      // A reply only works inside one channel, and the card is in another.
-      ...(resultThreadId ? {} : replyTo(matchup.message_id)),
-    },
-    resultThreadId ?? undefined,
+    now,
+    "a result",
+    body,
     files
   );
 
@@ -693,8 +599,7 @@ async function postResult(
     .bind(result.id, resultThreadId, matchup.id)
     .run();
 
-  const posted = { message: result, threadId: resultThreadId };
-  if (!matchup.message_id) return posted;
+  if (!matchup.message_id) return;
 
   // Content and components only. A PATCH leaves out what it does not name, so
   // the matchup card itself stays where it is — the result post carries its own
@@ -706,13 +611,12 @@ async function postResult(
     {
       content:
         `**Matchup #${matchup.id} — closed.** ` +
-        `[The result is in.](${messageUrl(env, result.id, resultThreadId ?? undefined)})`,
+        `[The result is in.](${messageUrl(env, result.id, resultThreadId)})`,
       components: [],
       allowed_mentions: allowedMentions(env),
     },
     matchup.thread_id ?? undefined
   );
-  return posted;
 }
 
 /**
@@ -805,14 +709,14 @@ export async function postStandingsIfDue(
   }
 
   const ping = env.TASTER_ROLE_ID ? `<@&${env.TASTER_ROLE_ID}> ` : "";
-  await postMessage(
+  await postToDigest(
     env,
+    now,
+    "the standings",
     {
       content: [`${ping}This week in the kitchen.`, ...headlines].join("\n"),
       embeds: [uploadEmbed(image, ACCENT)],
-      allowed_mentions: allowedMentions(env),
     },
-    undefined,
     [image]
   );
 

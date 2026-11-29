@@ -24,6 +24,30 @@ import type { Env } from "./types";
  * the person behind.
  */
 
+/**
+ * Accounts already merged away, old id → the id they became. A merge rewrites
+ * the database, but the old account's messages are still in the channel and
+ * its clicks would still arrive under the old snowflake — so ingest and the
+ * interaction handler run every id through `canonicalId` first, and a merged
+ * account cannot come back as a second row.
+ *
+ * Add a line here after running /admin/merge-player on someone.
+ */
+const MERGED_ACCOUNTS: Record<string, string> = {
+  // edwards.29 → .edwards, merged 2026-11-29.
+  "1502499603457769492": "109840800992473088",
+};
+
+/** The id to file `id` under, following any merge it was part of. */
+export function canonicalId(id: string): string {
+  return MERGED_ACCOUNTS[id] ?? id;
+}
+
+/** True for an id that was merged into another account. */
+export function isMergedAway(id: string): boolean {
+  return id in MERGED_ACCOUNTS;
+}
+
 /** Snowflakes are all digits, and nothing else should reach the database. */
 function isSnowflake(id: string): boolean {
   return /^[0-9]{5,25}$/.test(id);

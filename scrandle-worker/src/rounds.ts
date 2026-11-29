@@ -7,12 +7,11 @@ import {
   escapeMarkdown,
   logToDiscord,
   messageUrl,
-  postMessage,
-  replyTo,
   sourceLink,
   uploadEmbed,
   type Upload,
 } from "./discord";
+import { postToDigest } from "./digest";
 import {
   getDueRounds,
   getOpenMatchups,
@@ -180,22 +179,27 @@ async function createAndPost(
       .map((entry) => sourceLink(env, entry, `#${entry.slot}`))
       .join(" · ");
 
-    const message = await postMessage(
+    // What the thread's headline calls it: "the place round", "the food
+    // round", "the placement round".
+    const item =
+      opener === "Placement round" ? "the placement round" : `the ${category} round`;
+
+    const { message, threadId } = await postToDigest(
       env,
+      now,
+      item,
       {
         content:
           `${opener} — rank ${label}. ` +
           `Click them best first; you can stop whenever.\n${links}`,
         embeds: image ? [uploadEmbed(image, ACCENT)] : [],
         components: ballotButtons(roundId, entries),
-        allowed_mentions: allowedMentions(env),
       },
-      undefined,
       image ? [image] : []
     );
 
-    await env.DB.prepare("UPDATE rounds SET message_id = ? WHERE id = ?")
-      .bind(message.id, roundId)
+    await env.DB.prepare("UPDATE rounds SET message_id = ?, thread_id = ? WHERE id = ?")
+      .bind(message.id, threadId, roundId)
       .run();
   } catch (error) {
     await env.DB.batch([
@@ -567,11 +571,16 @@ async function closeOne(env: Env, round: Round, now: number): Promise<void> {
       .run();
 
     if (round.message_id) {
-      await editMessage(env, round.message_id, {
-        content: `**Round #${round.id} — closed.** Nobody ranked them.`,
-        components: [],
-        allowed_mentions: allowedMentions(env),
-      });
+      await editMessage(
+        env,
+        round.message_id,
+        {
+          content: `**Round #${round.id} — closed.** Nobody ranked them.`,
+          components: [],
+          allowed_mentions: allowedMentions(env),
+        },
+        round.thread_id ?? undefined
+      );
     }
     return;
   }
@@ -654,35 +663,46 @@ async function closeOne(env: Env, round: Round, now: number): Promise<void> {
   // A message of its own rather than an edit to the ballot, for the reason
   // spelled out over postResult in matchups.ts: a day-old card is a day of
   // channel traffic above the fold, and Discord shows nothing for an edit.
-  const result = await postMessage(
+  // Into today's thread, with a link back up to the ballot in yesterday's —
+  // a reply cannot cross from one thread to another.
+  const back = round.message_id
+    ? ` [Back to the ballot.](${messageUrl(env, round.message_id, round.thread_id ?? undefined)})`
+    : "";
+  const { message: result, threadId: resultThreadId } = await postToDigest(
     env,
+    now,
+    "a result",
     {
       content:
         `**Round #${round.id} — the result.** ` +
         `${chef ? `**${escapeMarkdown(chef)}** takes it.` : "It is decided."}\n` +
-        `${count} ${count === 1 ? "ballot" : "ballots"}.\n` +
+        `${count} ${count === 1 ? "ballot" : "ballots"}.${back}\n` +
         credits.join(" · "),
       embeds: image ? [uploadEmbed(image, WIN), log] : [log],
-      allowed_mentions: allowedMentions(env),
-      ...replyTo(round.message_id),
     },
-    undefined,
     image ? [image] : []
   );
 
-  await env.DB.prepare("UPDATE rounds SET result_message_id = ? WHERE id = ?")
-    .bind(result.id, round.id)
+  await env.DB.prepare(
+    "UPDATE rounds SET result_message_id = ?, result_thread_id = ? WHERE id = ?"
+  )
+    .bind(result.id, resultThreadId, round.id)
     .run();
 
   if (round.message_id) {
     // Content and components only, so the ballot card stays under the pointer.
-    await editMessage(env, round.message_id, {
-      content:
-        `**Round #${round.id} — closed.** ` +
-        `[The result is in.](${messageUrl(env, result.id)})`,
-      components: [],
-      allowed_mentions: allowedMentions(env),
-    });
+    await editMessage(
+      env,
+      round.message_id,
+      {
+        content:
+          `**Round #${round.id} — closed.** ` +
+          `[The result is in.](${messageUrl(env, result.id, resultThreadId)})`,
+        components: [],
+        allowed_mentions: allowedMentions(env),
+      },
+      round.thread_id ?? undefined
+    );
   }
 }
 
@@ -781,7 +801,7 @@ export async function repairRoundCard(
       env,
       round.message_id,
       { embeds: [uploadEmbed(image, ACCENT)] },
-      undefined,
+      round.thread_id ?? undefined,
       [image]
     );
     return { repaired: true, round: round.id };
@@ -818,7 +838,7 @@ export async function repairRoundCard(
   }
 
   // Rounds closed before the reveal got a post of its own still carry their
-  // result card on the ballot message.
+  // result card on the ballot message. The thread goes with whichever it is.
   await editMessage(
     env,
     round.result_message_id ?? round.message_id,
@@ -831,7 +851,8 @@ export async function repairRoundCard(
         ),
       ],
     },
-    undefined,
+    (round.result_message_id ? round.result_thread_id : round.thread_id) ??
+      undefined,
     [image]
   );
 

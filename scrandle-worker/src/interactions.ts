@@ -20,6 +20,7 @@ import {
   upsertPlayer,
 } from "./db";
 import { editInteractionReply, messageUrl } from "./discord";
+import { isMergedAway } from "./players";
 import {
   MAX_CAPTION_LENGTH,
   MAX_HUMAN_ENTRIES,
@@ -223,6 +224,12 @@ async function route(
 
   const user = interaction.member?.user ?? interaction.user;
   if (!user) return reply("Could not work out who you are.");
+  // An old account folded into a newer one. Filing its click under the new id
+  // would let one person vote twice; filing it under the old one would bring
+  // the merged account back. Neither, then.
+  if (isMergedAway(user.id)) {
+    return reply("This account was merged into your other one. Vote from that one.");
+  }
 
   const customId = interaction.data?.custom_id ?? "";
   const [prefix, rawId, rawSlot] = customId.split(":");
