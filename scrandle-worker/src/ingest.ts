@@ -2,6 +2,7 @@ import { takeWholeMessages } from "./batching";
 import { fetchMessages, fetchMessagesBefore } from "./discord";
 import { getState, retryWrite, setState } from "./db";
 import { sha256Hex } from "./encoding";
+import { canonicalId, isMergedAway } from "./players";
 import type { DiscordAttachment, DiscordMessage, Env } from "./types";
 
 /**
@@ -150,6 +151,9 @@ async function upsertPosters(
 ): Promise<void> {
   const posters = new Map<string, string>();
   for (const { message } of candidates) {
+    // A merged-away account keeps its photographs under the account it became
+    // (see canonicalId), and must not write its old name over that account's.
+    if (isMergedAway(message.author.id)) continue;
     posters.set(message.author.id, message.author.username);
   }
   if (posters.size === 0) return;
@@ -212,7 +216,7 @@ async function storeOne(
       .bind(
         message.id,
         attachment.id,
-        message.author.id,
+        canonicalId(message.author.id),
         key,
         hash,
         message.content?.slice(0, 500) || null,

@@ -209,3 +209,60 @@ const DRINK_DAYS: Record<number, number[]> = {
   6: [1, 2, 3, 4, 5, 6],
   7: [0, 1, 2, 3, 4, 5, 6],
 };
+
+/**
+ * Which of the day's two threads a moment belongs to — see digest.ts. Pure,
+ * so it can be tested without a Worker runtime.
+ */
+export type DigestSlot = "morning" | "evening";
+
+/** Before this local hour is morning; from it on is happy hour. */
+const EVENING_FROM_HOUR = 13;
+
+/** The local date and half-day `now` falls in. */
+export function digestSlot(
+  now: number,
+  timeZone: string
+): { day: string; slot: DigestSlot } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+    timeZone: timeZone || "UTC",
+  }).formatToParts(new Date(now));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const hour = Number(part("hour"));
+  return {
+    day: `${part("year")}-${part("month")}-${part("day")}`,
+    slot: hour < EVENING_FROM_HOUR ? "morning" : "evening",
+  };
+}
+
+/** Plurals for the things that come several to a thread. */
+const PLURALS: Record<string, string> = {
+  "a matchup": "matchups",
+  "a drink matchup": "drink matchups",
+  "a result": "results",
+};
+
+/**
+ * "5 results, 5 matchups and the place round." Repeats are counted rather than
+ * listed, in the order each first arrived.
+ */
+export function describeItems(items: string[]): string {
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(item, (counts.get(item) ?? 0) + 1);
+
+  const phrases = [...counts].map(([item, n]) =>
+    n > 1 && PLURALS[item] ? `${n} ${PLURALS[item]}` : item
+  );
+  if (phrases.length === 0) return "";
+
+  const joined =
+    phrases.length === 1
+      ? phrases[0]
+      : `${phrases.slice(0, -1).join(", ")} and ${phrases[phrases.length - 1]}`;
+  return `${joined.charAt(0).toUpperCase()}${joined.slice(1)}.`;
+}

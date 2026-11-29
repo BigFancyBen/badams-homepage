@@ -25,6 +25,7 @@ import {
   openDueVoting,
   postCaptionContestIfDue,
 } from "./contests";
+import { flushDigestHeadlines } from "./digest";
 import { findPlayers, mergePlayers } from "./players";
 import { currentWeekly, postWeeklyIfDue } from "./weekly";
 import type { Env, Interaction } from "./types";
@@ -169,6 +170,7 @@ export default {
               count: batchCount(url.searchParams.get("count")),
             });
 
+        await flushDigestHeadlines(env, Date.now());
         return Response.json({
           posted,
           kind: bonus?.label ?? "matchup",
@@ -202,6 +204,7 @@ export default {
         // Forcing both phases from one route would shut a contest before
         // anybody could vote in it — /admin/open-vote is the other half.
         const contests = await closeDueContests(env, now, { force: true });
+        await flushDigestHeadlines(env, now);
         return Response.json({ closed, rounds, contests });
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
@@ -221,6 +224,7 @@ export default {
       }
       try {
         const opened = await openDueVoting(env, Date.now(), { force: true });
+        await flushDigestHeadlines(env, Date.now());
         return Response.json({
           opened,
           reason: opened ? null : "no contest is collecting captions",
@@ -447,6 +451,14 @@ export default {
       await logToDiscord(env, `Round close failed: ${String(error)}`);
     }
 
+    // Every close before any post, so the morning thread opens with the
+    // results and the new things follow them. See src/digest.ts.
+    try {
+      await closeDueContests(env, now);
+    } catch (error) {
+      await logToDiscord(env, `Caption contest close failed: ${String(error)}`);
+    }
+
     try {
       await postMatchupIfDue(env, now);
     } catch (error) {
@@ -502,12 +514,6 @@ export default {
     }
 
     try {
-      await closeDueContests(env, now);
-    } catch (error) {
-      await logToDiscord(env, `Caption contest close failed: ${String(error)}`);
-    }
-
-    try {
       await postCaptionContestIfDue(env, now);
     } catch (error) {
       await logToDiscord(env, `Caption contest failed: ${String(error)}`);
@@ -525,6 +531,13 @@ export default {
       await postWeeklyIfDue(env, now);
     } catch (error) {
       await logToDiscord(env, `Weekly scrandle failed: ${String(error)}`);
+    }
+
+    // One headline edit per thread that grew, rather than one per post.
+    try {
+      await flushDigestHeadlines(env, now);
+    } catch (error) {
+      await logToDiscord(env, `Digest headline failed: ${String(error)}`);
     }
 
     // Housekeeping, last because nothing waits on it. The tokens that let a

@@ -15,11 +15,13 @@ voter ranks them, in `rounds.ts` — its own tables, its own close path, the sam
 ratings underneath. The caption contest is in `contests.ts` and is the odd one
 out: players write rather than judge, and nothing gets a rating.
 
-Eight slots. Cooking five matchups at 9am, all open for a full day, drinks at
-happy hour as often as there is drink to post, places ranked on Monday, people
-on Tuesday, five of one kind of plate on Wednesday, the week's new cooking on
-Thursday, five of one kind of drink on Friday, and the caption contest across
-the weekend on everything left over.
+Two posts a day. Every morning the bot opens one thread with yesterday's
+results, five cooking matchups open for a full day, and whatever the weekday
+adds: places ranked on Monday, five of one kind of plate on Wednesday, the
+week's new cooking on Thursday, the caption contest across the weekend on
+everything left over, and the standings and the Scrandle on Sunday. At happy
+hour a second thread carries drinks, as often as there is drink to post, and
+five of one kind of drink on Friday. See **Two posts a day, at most**.
 
 The Wednesday and Friday fives are *themed*: five pastas, five steaks, five
 beers. Ranking five things asks a question a pair does not, and it only works
@@ -111,10 +113,10 @@ empty even over REST. Invite it with View Channel, Read Message History, Send
 Messages, Embed Links, Attach Files, Create Public Threads, Send Messages in
 Threads and Manage Threads. Attach Files is for the cards, which go up as
 uploads — without it every post that carries one is refused outright. The
-thread permissions are for the 9am batch, which posts its
-cards and its results into threads rather than onto the channel floor — see
-**The 9am batch lives in two threads** below. Manage Threads is only for
-taking down a thread that opened for a card that then failed to post.
+thread permissions are because everything goes into one of
+two daily threads rather than onto the channel floor — see **Two posts a day,
+at most** below. Manage Threads is only for taking down a thread that opened
+for a post that then failed.
 
 After the first deploy:
 
@@ -658,6 +660,12 @@ ballots cannot be averaged into one. Everything else moves. It runs as one D1
 batch, so a failure leaves the person unmerged rather than half-merged, and
 running it twice is a no-op.
 
+Then add the pair to `MERGED_ACCOUNTS` in `src/players.ts`. The old account's
+messages are still in the channel, so without it a re-read would bring the old
+name back as a second row. With it, ingest files the old account's photographs
+under the new one, and a click from the old account is turned away rather than
+counted as a second vote.
+
 ## Behaviour notes
 
 - **The bucket keeps a web-sized copy, not the original.** Nothing in the game
@@ -859,37 +867,37 @@ running it twice is a no-op.
   nobody voted in is the one exception — it is edited in place and gets no
   post, since there is nothing to reveal and a new message to say so would be
   the loudest thing the bot did all day.
-- **The 9am batch lives in two threads.** Five cards at 9am and five results
-  at 9am the next day is ten bot posts a day in a channel that exists for
-  people to post their dinner in. So the batch goes out as one channel message
-  — "Cooking — Thu 3 Sep", with when voting closes — that opens a thread, and
-  the five cards go inside it. When they close, the first result to go out
-  opens "Results — Thu 3 Sep" the same way and the other four follow it in.
-  The channel sees two posts a day, and each is a door to the rest.
-  Everything else stays on the channel floor: bonuses, ranking rounds and the
-  caption contest are one post each, and a thread for one post is a door with
-  nothing behind it. A matchup's row says where it went (`thread_id`,
-  `result_thread_id`, migration 0012), because every edit to a card and every
-  jump link to it has to name the thread rather than the channel — Discord
-  does not resolve a message through the channel it is nested under. Two
-  consequences. A result in the results thread cannot *reply* to its card,
-  since a reply only works inside one channel, so it carries a "Back to the
-  card" link instead. And a button click inside a thread arrives with the
-  thread's id as `channel_id`, which the config has never heard of; the
-  interaction handler accepts a click whose channel's `parent_id` is the game's
-  channel. The results thread is found rather than remembered — the first close
-  of a batch opens it and writes the id on its own row, the rest read it back
-  from a sibling — so a close that failed half way and reran lands in the same
-  thread. The sibling is found through the close the batch shares, not
-  through the cards' thread: every card in a batch gets the same `closes_at`,
-  and keying on that means a batch whose cards went to the floor (the one
-  that was open when threads arrived, or a hand-posted batch) still gets its
-  five reveals in one thread instead of five deep in the channel. Only a
-  bonus, which is one card on the floor, keeps its result there. The cooking thread asks Discord for three days on the idle timer
-  rather than one: the timer counts messages only, so a day of button clicks is
-  a day of silence to it, and the cards are edited when they close a day after
-  they went up. The thread names use `LOCAL_TIME_ZONE`, not UTC — a forced
-  post at 10pm Mountain is already tomorrow in UTC.
+- **Two posts a day, at most.** Everything the bot says goes into one of two
+  threads a day, each hung off one channel message: the morning thread
+  ("Scrandle — Mon 30 Nov") and the happy-hour thread ("Happy hour — Mon 30
+  Nov"). The morning one carries yesterday's results, the day's five matchups
+  and whatever weekly thing is due — the place, food or placement round, the
+  caption contest, the standings, the Scrandle. The evening one carries
+  drinks. The channel message is rewritten each time something lands, so it
+  always lists what is inside: "5 results, 5 matchups and the place round."
+  Every slot in `wrangler.toml` sits on one of two hours for this reason, and
+  every round's window is a whole day so its result lands on the same hour.
+  The tick runs every close before any post, so a thread opens with results.
+  Which thread is decided by the local clock (`LOCAL_TIME_ZONE`), not by who
+  is posting — before 1pm is morning, after is happy hour — so a retry or a
+  hand-driven admin post still lands in that half of the day's thread. The
+  `digests` table (migration 0014) is how the second post finds the thread the
+  first one opened; the thread is opened by the first post and taken down if
+  that post fails. See `src/digest.ts`.
+  Every row records the thread each of its messages went into (`thread_id` and
+  `result_thread_id` on matchups and rounds, migrations 0012 and 0014; three of
+  them on contests), because every edit and jump link has to name the thread
+  rather than the channel — Discord does not resolve a message through the
+  channel it is nested under. Null means the channel floor, which is where
+  everything from before the threads still is. Two consequences. A result is
+  in a different thread from its card, and a reply only works inside one
+  channel, so results carry a "Back to the card" link instead. And a button
+  click inside a thread arrives with the thread's id as `channel_id`; the
+  interaction handler accepts a click whose channel's `parent_id` is the
+  game's channel. The threads ask Discord for a week on the idle timer, the
+  longest it offers: the timer counts messages only, a caption contest is
+  edited two days after it went up, and an edit into an archived thread is
+  refused.
 - **The vote log rides on the result post.** It is a second embed under the
   result card rather than a follow-up or a thread, which costs no extra API
   call and no second message. It also means `/admin/repair-card` has to rebuild

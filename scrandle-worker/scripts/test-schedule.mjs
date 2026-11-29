@@ -15,6 +15,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   dayLabel,
+  describeItems,
+  digestSlot,
   drinkCadence,
   nextPostTime,
   parsePerSlot,
@@ -283,11 +285,60 @@ for (const slot of weekly) {
 }
 check("no two weekly slots share a day and an hour", clashes, []);
 
-// A bonus is meant to run beside the cooking matchup, not on top of it.
+// Two posts a day: every slot sits on the morning hour or the happy-hour one,
+// so whatever is due lands in one of the day's two threads. See digest.ts.
+const digestHours = [
+  ...parsePostHours(setting("POST_HOURS_UTC")),
+  Number(setting("DRINK_HOUR_UTC")),
+];
 check(
-  "no weekly slot lands on a cooking hour",
-  weekly.filter((slot) => HOURS.includes(slot.hour)).map((slot) => slot.name),
+  "every weekly slot is on one of the two digest hours",
+  [
+    ...weekly,
+    { name: "placement round", hour: Number(setting("PLACEMENT_HOUR_UTC")) },
+    { name: "scrandle", hour: Number(setting("WEEKLY_HOUR_UTC")) },
+  ]
+    .filter((slot) => !digestHours.includes(slot.hour))
+    .map((slot) => slot.name),
   []
+);
+check("the two digest hours are two", new Set(digestHours).size, 2);
+
+// Each digest hour has to fall in its own half of the local day, whether
+// daylight saving is on or not, or both would land in one thread.
+const DIGEST_ZONE = setting("LOCAL_TIME_ZONE");
+for (const date of ["2026-07-01", "2026-12-01"]) {
+  check(
+    `the digest hours split morning and evening on ${date}`,
+    digestHours
+      .map((h) => digestSlot(Date.parse(`${date}T${String(h).padStart(2, "0")}:00:00Z`), DIGEST_ZONE).slot)
+      .sort(),
+    ["evening", "morning"]
+  );
+}
+
+// ── what a thread's headline says ─────────────────────────────────
+console.log("\nthe digest headline");
+check(
+  "repeats are counted, first arrival first",
+  describeItems(["a result", "a result", "a matchup", "a matchup", "the place round"]),
+  "2 results, 2 matchups and the place round."
+);
+check("one item is capitalised", describeItems(["a drink matchup"]), "A drink matchup.");
+check(
+  "an unknown repeat is listed once",
+  describeItems(["the standings", "the standings"]),
+  "The standings."
+);
+check(
+  "a late evening post is still today's evening thread",
+  digestSlot(Date.parse("2026-09-04T04:30:00Z"), "America/Denver"),
+  { day: "2026-09-03", slot: "evening" }
+);
+check(
+  "a morning post is the morning thread",
+  digestSlot(Date.parse("2026-11-30T15:00:00Z"), "America/Denver"),
+  { day: "2026-11-30", slot: "morning" }
 );
 
 // ── the day a thread is named for ──────────────────────────────────

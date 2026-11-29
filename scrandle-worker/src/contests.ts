@@ -6,12 +6,11 @@ import {
   editMessage,
   escapeMarkdown,
   messageUrl,
-  postMessage,
-  replyTo,
   sourceLink,
   uploadEmbed,
   type Upload,
 } from "./discord";
+import { postToDigest } from "./digest";
 import {
   getContestBallots,
   getContestEntries,
@@ -226,8 +225,10 @@ export async function postCaptionContestIfDue(
   // render, and no repair path to write.
   try {
     const { embed, files } = await photo(env, dish, ACCENT);
-    const message = await postMessage(
+    const { message, threadId } = await postToDigest(
       env,
+      now,
+      "a caption contest",
       {
         content:
           `**Caption contest #${contestId}.** What is going on here?\n` +
@@ -235,14 +236,14 @@ export async function postCaptionContestIfDue(
           sourceLink(env, dish, "Original"),
         embeds: [embed],
         components: writeButton(contestId),
-        allowed_mentions: allowedMentions(env),
       },
-      undefined,
       files
     );
 
-    await env.DB.prepare("UPDATE contests SET submit_message_id = ? WHERE id = ?")
-      .bind(message.id, contestId)
+    await env.DB.prepare(
+      "UPDATE contests SET submit_message_id = ?, submit_thread_id = ? WHERE id = ?"
+    )
+      .bind(message.id, threadId, contestId)
       .run();
   } catch (error) {
     await env.DB.prepare("DELETE FROM contests WHERE id = ?").bind(contestId).run();
@@ -315,8 +316,10 @@ async function openVoting(env: Env, contest: Contest, now: number): Promise<void
   const numbered = await getContestEntries(env, contest.id);
 
   const { embed, files } = await photo(env, dish, ACCENT);
-  const message = await postMessage(
+  const { message, threadId } = await postToDigest(
     env,
+    now,
+    "the caption vote",
     {
       content:
         `**Caption contest #${contest.id} — the vote.**\n` +
@@ -324,15 +327,14 @@ async function openVoting(env: Env, contest: Contest, now: number): Promise<void
         captionLines(numbered),
       embeds: [embed],
       components: ballotButtons(contest.id, numbered),
-      allowed_mentions: allowedMentions(env),
-      ...replyTo(contest.submit_message_id),
     },
-    undefined,
     files
   );
 
-  await env.DB.prepare("UPDATE contests SET vote_message_id = ? WHERE id = ?")
-    .bind(message.id, contest.id)
+  await env.DB.prepare(
+    "UPDATE contests SET vote_message_id = ?, vote_thread_id = ? WHERE id = ?"
+  )
+    .bind(message.id, threadId, contest.id)
     .run();
 
   // Point the writing post at the vote and take its button away, so a contest
@@ -340,14 +342,19 @@ async function openVoting(env: Env, contest: Contest, now: number): Promise<void
   // than "below": a day of writing means a day of channel traffic between the
   // two, and "below" is only true for whoever was reading at the time.
   if (contest.submit_message_id) {
-    await editMessage(env, contest.submit_message_id, {
-      content:
-        `**Caption contest #${contest.id} — writing is closed.** ` +
-        `${numbered.length} captions went in. ` +
-        `[The vote is here.](${messageUrl(env, message.id)})`,
-      components: [],
-      allowed_mentions: allowedMentions(env),
-    });
+    await editMessage(
+      env,
+      contest.submit_message_id,
+      {
+        content:
+          `**Caption contest #${contest.id} — writing is closed.** ` +
+          `${numbered.length} captions went in. ` +
+          `[The vote is here.](${messageUrl(env, message.id, threadId)})`,
+        components: [],
+        allowed_mentions: allowedMentions(env),
+      },
+      contest.submit_thread_id ?? undefined
+    );
   }
 }
 
@@ -365,14 +372,19 @@ async function abandon(
     .run();
 
   if (contest.submit_message_id) {
-    await editMessage(env, contest.submit_message_id, {
-      content:
-        `**Caption contest #${contest.id} — abandoned.** ` +
-        `${humans === 0 ? "Nobody wrote one" : "Only one caption came in"}, ` +
-        `so there was nothing to vote on.`,
-      components: [],
-      allowed_mentions: allowedMentions(env),
-    });
+    await editMessage(
+      env,
+      contest.submit_message_id,
+      {
+        content:
+          `**Caption contest #${contest.id} — abandoned.** ` +
+          `${humans === 0 ? "Nobody wrote one" : "Only one caption came in"}, ` +
+          `so there was nothing to vote on.`,
+        components: [],
+        allowed_mentions: allowedMentions(env),
+      },
+      contest.submit_thread_id ?? undefined
+    );
   }
 }
 
@@ -508,7 +520,7 @@ async function closeOne(env: Env, contest: Contest, now: number): Promise<void> 
   if (ballots.length === 0) {
     // Still a reveal, unlike an unvoted matchup: nobody has seen who wrote
     // which caption, and that is most of what a contest is for.
-    await postResult(env, contest, {
+    await postResult(env, contest, now, {
       content: `**Caption contest #${contest.id} — closed.** Nobody voted.`,
       embeds: [...picture, table],
       files,
@@ -544,7 +556,7 @@ async function closeOne(env: Env, contest: Contest, now: number): Promise<void> 
     })
   );
 
-  await postResult(env, contest, {
+  await postResult(env, contest, now, {
     content:
       `**Caption contest #${contest.id} — the result.** ` +
       `**${escapeMarkdown(winnerName)}** takes it.\n` +
@@ -567,34 +579,44 @@ async function closeOne(env: Env, contest: Contest, now: number): Promise<void> 
 async function postResult(
   env: Env,
   contest: Contest,
+  now: number,
   { files, ...body }: { content: string; embeds: unknown[]; files: Upload[] }
 ): Promise<void> {
-  const result = await postMessage(
+  // A reply cannot cross from one thread to another, so the way back to the
+  // ballot is a link.
+  const back = contest.vote_message_id
+    ? `\n[Back to the vote.](${messageUrl(env, contest.vote_message_id, contest.vote_thread_id ?? undefined)})`
+    : "";
+  const { message: result, threadId } = await postToDigest(
     env,
-    {
-      ...body,
-      allowed_mentions: allowedMentions(env),
-      ...replyTo(contest.vote_message_id),
-    },
-    undefined,
+    now,
+    "a result",
+    { ...body, content: `${body.content}${back}` },
     files
   );
 
-  await env.DB.prepare("UPDATE contests SET result_message_id = ? WHERE id = ?")
-    .bind(result.id, contest.id)
+  await env.DB.prepare(
+    "UPDATE contests SET result_message_id = ?, result_thread_id = ? WHERE id = ?"
+  )
+    .bind(result.id, threadId, contest.id)
     .run();
 
   if (!contest.vote_message_id) return;
 
   // Content and components only, so the photograph stays on the ballot and the
   // numbered captions the buttons referred to stay readable underneath it.
-  await editMessage(env, contest.vote_message_id, {
-    content:
-      `**Caption contest #${contest.id} — voting is closed.** ` +
-      `[The result is here.](${messageUrl(env, result.id)})`,
-    components: [],
-    allowed_mentions: allowedMentions(env),
-  });
+  await editMessage(
+    env,
+    contest.vote_message_id,
+    {
+      content:
+        `**Caption contest #${contest.id} — voting is closed.** ` +
+        `[The result is here.](${messageUrl(env, result.id, threadId)})`,
+      components: [],
+      allowed_mentions: allowedMentions(env),
+    },
+    contest.vote_thread_id ?? undefined
+  );
 }
 
 const ORDINALS = [
