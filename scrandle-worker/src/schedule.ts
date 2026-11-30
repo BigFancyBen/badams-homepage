@@ -216,6 +216,9 @@ const DRINK_DAYS: Record<number, number[]> = {
  */
 export type DigestSlot = "morning" | "evening";
 
+/** What closed (into the results thread), or what is open to vote on (the channel floor). */
+export type DigestKind = "results" | "voting";
+
 /** Before this local hour is morning; from it on is happy hour. */
 const EVENING_FROM_HOUR = 13;
 

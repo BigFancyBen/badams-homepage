@@ -867,23 +867,35 @@ counted as a second vote.
   nobody voted in is the one exception — it is edited in place and gets no
   post, since there is nothing to reveal and a new message to say so would be
   the loudest thing the bot did all day.
-- **Two posts a day, at most.** Everything the bot says goes into one of two
-  threads a day, each hung off one channel message: the morning thread
-  ("Scrandle — Mon 30 Nov") and the happy-hour thread ("Happy hour — Mon 30
-  Nov"). The morning one carries yesterday's results, the day's five matchups
+- **Two posting times a day: results in a thread, voting on the floor.**
+  What just closed goes into a results thread hung off one channel message:
+  "Results — Mon 30 Nov" (yesterday's matchup and round results, the caption
+  contest result, the standings), and "Happy hour results" for drinks. The
+  channel message is rewritten each time something lands, so it always lists
+  what is inside: "5 results and the standings." What is open to vote on goes
+  on the channel floor, where the photographs show without opening a thread:
+  one "Vote" banner message, then the day's five matchups
   and whatever weekly thing is due — the place, food or placement round, the
-  caption contest, the standings, the Scrandle. The evening one carries
-  drinks. The channel message is rewritten each time something lands, so it
-  always lists what is inside: "5 results, 5 matchups and the place round."
-  Every slot in `wrangler.toml` sits on one of two hours for this reason, and
-  every round's window is a whole day so its result lands on the same hour.
-  The tick runs every close before any post, so a thread opens with results.
-  Which thread is decided by the local clock (`LOCAL_TIME_ZONE`), not by who
-  is posting — before 1pm is morning, after is happy hour — so a retry or a
-  hand-driven admin post still lands in that half of the day's thread. The
-  `digests` table (migration 0014) is how the second post finds the thread the
-  first one opened; the thread is opened by the first post and taken down if
-  that post fails. See `src/digest.ts`.
+  caption contest — posted back to back as one block. The Scrandle goes on the
+  floor too, with a thread of its own for scores. The banners ("Vote" in
+  blue, "Results" in green, with the half-day and the date) are rendered by
+  `app/api/scrandle/banner` like any other card; the results one rides on the
+  message the results thread hangs off. A banner that does not render becomes
+  a `## 🗳️ Vote — Mon 30 Nov` text heading, or plain text on the results
+  starter, and the block goes up regardless. Wherever a post lands, the
+  first one of each topic starts with a `###` heading ("🍳 Today's cooking",
+  "🏅 Place round", "✍️ Caption contest") so the change of topic stands out; it
+  is part of that post rather than a post of its own, which would cost a
+  subrequest per topic. Results and voting were one thread until migration
+  0015, which buried the cards behind a click. Every slot in `wrangler.toml`
+  sits on one of two hours, and every round's window is a whole day so its
+  result lands on the same hour. Which half-day is decided by the local clock
+  (`LOCAL_TIME_ZONE`) — before 1pm is morning, after is happy hour — so a
+  retry or a hand-driven admin post still lands in that half of the day. The
+  `digests` table (migrations 0014 and 0015) is how the second result finds
+  the thread the first one opened, and remembers the newest post's topic for
+  the headings; a results thread is opened by its first post and taken down
+  if that post fails. See `src/digest.ts`.
   Every row records the thread each of its messages went into (`thread_id` and
   `result_thread_id` on matchups and rounds, migrations 0012 and 0014; three of
   them on contests), because every edit and jump link has to name the thread

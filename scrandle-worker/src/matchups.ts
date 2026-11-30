@@ -11,7 +11,7 @@ import {
   uploadEmbed,
   type Upload,
 } from "./discord";
-import { postToDigest } from "./digest";
+import { postToDigest, TOPICS, type Topic } from "./digest";
 import {
   chefStandings,
   countOpenStandardMatchups,
@@ -79,8 +79,8 @@ async function createAndPost(
   {
     preamble = "",
     bonus = false,
-    item = "a matchup",
-  }: { preamble?: string; bonus?: boolean; item?: string } = {}
+    topic = TOPICS.matchup,
+  }: { preamble?: string; bonus?: boolean; topic?: Topic } = {}
 ): Promise<void> {
   const inserted = await env.DB.prepare(
     "INSERT INTO matchups (dish_a_id, dish_b_id, created_at, closes_at, bonus) " +
@@ -118,7 +118,7 @@ async function createAndPost(
     const { message, threadId } = await postToDigest(
       env,
       now,
-      item,
+      topic,
       {
         content: preamble ? `${preamble}
 ${links}` : links,
@@ -170,8 +170,8 @@ export function postDrawnPair(
  * one hour leaves each of them open until the same hour tomorrow. Nobody has to
  * be in the channel at the right moment to get a vote in.
  *
- * And in the morning thread rather than on the channel floor, beside the
- * results of yesterday's five and whatever else the morning brings — see
+ * On the channel floor, where the photographs show without opening a thread,
+ * under a heading shared with the rest of the morning's cooking — see
  * digest.ts.
  */
 export async function postMatchupIfDue(
@@ -315,8 +315,8 @@ interface BonusSchedule {
   slotState: string;
   /** The line above the two jump links, saying which bonus this is. */
   preamble: string;
-  /** What the thread's headline calls it. */
-  item: string;
+  /** Which thread, heading and headline phrase it posts under. */
+  topic: Topic;
 }
 
 /**
@@ -371,7 +371,7 @@ async function postBonusMatchupIfDue(
   await createAndPost(env, pair, now, now + schedule.windowHours * HOUR, {
     preamble: schedule.preamble,
     bonus: true,
-    item: schedule.item,
+    topic: schedule.topic,
   });
 
   await setState(env, schedule.slotState, postSlotKey(now));
@@ -420,7 +420,7 @@ export async function postDrinkMatchupIfDue(
       windowHours: Number(env.DRINK_WINDOW_HOURS || "24"),
       slotState: "last_drink_slot",
       preamble: "Drink vs drink.",
-      item: "a drink matchup",
+      topic: TOPICS.drinkMatchup,
     },
     force
   );
@@ -588,7 +588,7 @@ async function postResult(
   const { message: result, threadId: resultThreadId } = await postToDigest(
     env,
     now,
-    "a result",
+    TOPICS.matchupResult,
     body,
     files
   );
@@ -611,7 +611,7 @@ async function postResult(
     {
       content:
         `**Matchup #${matchup.id} — closed.** ` +
-        `[The result is in.](${messageUrl(env, result.id, resultThreadId)})`,
+        `[The result is in.](${messageUrl(env, result.id, resultThreadId ?? undefined)})`,
       components: [],
       allowed_mentions: allowedMentions(env),
     },
@@ -712,7 +712,7 @@ export async function postStandingsIfDue(
   await postToDigest(
     env,
     now,
-    "the standings",
+    TOPICS.standings,
     {
       content: [`${ping}This week in the kitchen.`, ...headlines].join("\n"),
       embeds: [uploadEmbed(image, ACCENT)],

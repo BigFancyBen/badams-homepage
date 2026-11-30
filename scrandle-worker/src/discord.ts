@@ -216,9 +216,10 @@ export async function openThread(
   env: Env,
   starter: unknown,
   name: string,
-  archiveAfter: number
+  archiveAfter: number,
+  files: Upload[] = []
 ): Promise<Thread> {
-  const message = await postMessage(env, starter);
+  const message = await postMessage(env, starter, env.DISCORD_CHANNEL_ID, files);
   const response = await botFetch(
     env,
     `/channels/${env.DISCORD_CHANNEL_ID}/messages/${message.id}/threads`,

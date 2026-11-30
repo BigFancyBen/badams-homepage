@@ -11,7 +11,7 @@ import {
   uploadEmbed,
   type Upload,
 } from "./discord";
-import { postToDigest } from "./digest";
+import { postToDigest, roundTopic, TOPICS } from "./digest";
 import {
   getDueRounds,
   getOpenMatchups,
@@ -183,11 +183,15 @@ async function createAndPost(
     // round", "the placement round".
     const item =
       opener === "Placement round" ? "the placement round" : `the ${category} round`;
+    const name =
+      opener === "Placement round"
+        ? "Placement round"
+        : `${category.charAt(0).toUpperCase()}${category.slice(1)} round`;
 
     const { message, threadId } = await postToDigest(
       env,
       now,
-      item,
+      roundTopic(name, item),
       {
         content:
           `${opener} — rank ${label}. ` +
@@ -671,7 +675,7 @@ async function closeOne(env: Env, round: Round, now: number): Promise<void> {
   const { message: result, threadId: resultThreadId } = await postToDigest(
     env,
     now,
-    "a result",
+    TOPICS.roundResult,
     {
       content:
         `**Round #${round.id} — the result.** ` +
@@ -697,7 +701,7 @@ async function closeOne(env: Env, round: Round, now: number): Promise<void> {
       {
         content:
           `**Round #${round.id} — closed.** ` +
-          `[The result is in.](${messageUrl(env, result.id, resultThreadId)})`,
+          `[The result is in.](${messageUrl(env, result.id, resultThreadId ?? undefined)})`,
         components: [],
         allowed_mentions: allowedMentions(env),
       },
