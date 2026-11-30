@@ -451,8 +451,8 @@ export default {
       await logToDiscord(env, `Round close failed: ${String(error)}`);
     }
 
-    // Every close before any post, so the morning thread opens with the
-    // results and the new things follow them. See src/digest.ts.
+    // Every close before any post, so the results thread's headline is in the
+    // channel above the morning's new cards. See src/digest.ts.
     try {
       await closeDueContests(env, now);
     } catch (error) {

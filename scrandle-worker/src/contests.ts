@@ -10,7 +10,7 @@ import {
   uploadEmbed,
   type Upload,
 } from "./discord";
-import { postToDigest } from "./digest";
+import { postToDigest, TOPICS } from "./digest";
 import {
   getContestBallots,
   getContestEntries,
@@ -228,7 +228,7 @@ export async function postCaptionContestIfDue(
     const { message, threadId } = await postToDigest(
       env,
       now,
-      "a caption contest",
+      TOPICS.captionContest,
       {
         content:
           `**Caption contest #${contestId}.** What is going on here?\n` +
@@ -319,7 +319,7 @@ async function openVoting(env: Env, contest: Contest, now: number): Promise<void
   const { message, threadId } = await postToDigest(
     env,
     now,
-    "the caption vote",
+    TOPICS.captionVote,
     {
       content:
         `**Caption contest #${contest.id} — the vote.**\n` +
@@ -349,7 +349,7 @@ async function openVoting(env: Env, contest: Contest, now: number): Promise<void
         content:
           `**Caption contest #${contest.id} — writing is closed.** ` +
           `${numbered.length} captions went in. ` +
-          `[The vote is here.](${messageUrl(env, message.id, threadId)})`,
+          `[The vote is here.](${messageUrl(env, message.id, threadId ?? undefined)})`,
         components: [],
         allowed_mentions: allowedMentions(env),
       },
@@ -590,7 +590,7 @@ async function postResult(
   const { message: result, threadId } = await postToDigest(
     env,
     now,
-    "a result",
+    TOPICS.captionResult,
     { ...body, content: `${body.content}${back}` },
     files
   );
@@ -611,7 +611,7 @@ async function postResult(
     {
       content:
         `**Caption contest #${contest.id} — voting is closed.** ` +
-        `[The result is here.](${messageUrl(env, result.id, threadId)})`,
+        `[The result is here.](${messageUrl(env, result.id, threadId ?? undefined)})`,
       components: [],
       allowed_mentions: allowedMentions(env),
     },

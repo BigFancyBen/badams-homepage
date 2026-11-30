@@ -162,6 +162,24 @@ export function standingsImageUrl(
 }
 
 /**
+ * The banner over a half-day's vote block or results thread. `stamp` only
+ * names the URL; everything drawn is in the signed payload.
+ */
+export function bannerImageUrl(
+  env: Env,
+  stamp: string,
+  banner: { kind: "vote" | "results"; slot: "morning" | "evening"; day: string },
+  attempt = 0
+): Promise<string> {
+  return signedUrl(env, `banner/${stamp}`, {
+    k: banner.kind,
+    s: banner.slot,
+    d: banner.day,
+    ...retryField(attempt),
+  });
+}
+
+/**
  * A web-sized copy of a photograph, to be written over the original in the
  * bucket — see compress.ts. No retry field: the pass that asks comes round
  * again next tick, and the answer is never cached.
