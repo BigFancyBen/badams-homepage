@@ -182,9 +182,9 @@ export interface Round {
   message_id: string | null;
   /** The message the result went out as. See `Matchup.result_message_id`. */
   result_message_id: string | null;
-  /** The digest thread the ballot went into; null for the channel floor. */
+  /** The digest thread the ballot went into; null for the channel floor (older rows). */
   thread_id: string | null;
-  /** The digest thread the result went into; null for the channel floor. */
+  /** The digest thread the result went into; null for the channel floor (older rows). */
   result_thread_id: string | null;
   created_at: number;
   closes_at: number;
@@ -226,7 +226,7 @@ export interface Contest {
   vote_message_id: string | null;
   /** The message the result went out as. See `Matchup.result_message_id`. */
   result_message_id: string | null;
-  /** The digest threads each of the three posts went into; null for the floor. */
+  /** The digest threads each of the three posts went into; null for the floor (older rows). */
   submit_thread_id: string | null;
   vote_thread_id: string | null;
   result_thread_id: string | null;

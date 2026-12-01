@@ -228,7 +228,7 @@ const FRIDAY = 5;
  */
 export type DigestSlot = "morning" | "evening";
 
-/** What closed (into the results thread), or what is open to vote on (the channel floor). */
+/** What closed (the results thread), or what is open to vote on (the voting thread). */
 export type DigestKind = "results" | "voting";
 
 /** Before this local hour is morning; from it on is happy hour. */

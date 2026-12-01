@@ -170,9 +170,8 @@ export function postDrawnPair(
  * one hour leaves each of them open until the same hour tomorrow. Nobody has to
  * be in the channel at the right moment to get a vote in.
  *
- * On the channel floor, where the photographs show without opening a thread,
- * under a heading shared with the rest of the morning's cooking — see
- * digest.ts.
+ * In the half-day's voting thread, under a heading shared with the rest of the
+ * morning's cooking — see digest.ts.
  */
 export async function postMatchupIfDue(
   env: Env,
