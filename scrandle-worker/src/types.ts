@@ -8,11 +8,11 @@ export interface Env {
   TASTER_ROLE_ID: string;
   IMAGE_BASE_URL: string;
   R2_PUBLIC_BASE: string;
-  /** Fallback vote window. Ignored while POST_HOURS_UTC is set. */
-  VOTE_WINDOW_HOURS: string;
-  /** Comma-separated UTC hours to post on. Empty means any hour. */
-  POST_HOURS_UTC: string;
-  /** Everyday matchups posted per named hour. Clamped to 1-10; default 1. */
+  /** The UTC hour of the day's post, on a day without drinks. */
+  POST_HOUR_UTC: string;
+  /** The UTC hour of the day's post on a day with drinks. */
+  HAPPY_HOUR_UTC: string;
+  /** Everyday matchups posted each day. Clamped to 1-10; default 1. */
   MATCHUPS_PER_SLOT: string;
   /**
    * The IANA zone the day's threads are named in — "Cooking — Thu 3 Sep" has
@@ -21,36 +21,25 @@ export interface Env {
    */
   LOCAL_TIME_ZONE: string;
   STANDINGS_WEEKDAY: string;
-  STANDINGS_HOUR_UTC: string;
   /** Weekdays for the place round, comma-separated, 0 = Sunday. Empty/-1 off. */
   PLACE_WEEKDAY: string;
-  PLACE_HOUR_UTC: string;
-  /** Flat window for the place round — it does not close on a posting hour. */
-  PLACE_WINDOW_HOURS: string;
   /** How many photographs the weekly place round puts on one card. */
   PLACE_BALLOT_SIZE: string;
   /**
    * The weekly themed food round: five of one kind of plate, ranked. Same
-   * shape as the place round — weekdays, an hour, a flat window and a card
-   * size — and disabled the same way, with -1 or an empty list.
+   * shape as the place round — weekdays and a card size — and disabled the
+   * same way, with -1 or an empty list.
    */
   FOOD_ROUND_WEEKDAY: string;
-  FOOD_ROUND_HOUR_UTC: string;
-  FOOD_ROUND_WINDOW_HOURS: string;
   FOOD_ROUND_BALLOT_SIZE: string;
   /** The same round for drink — five beers, five cocktails, five coffees. */
   DRINK_ROUND_WEEKDAY: string;
-  DRINK_ROUND_HOUR_UTC: string;
-  DRINK_ROUND_WINDOW_HOURS: string;
   DRINK_ROUND_BALLOT_SIZE: string;
   /**
    * Weekdays for the placement round — this week's new cooking, ranked so it
    * arrives with a rating instead of the opening one. Empty/-1 off.
    */
   PLACEMENT_WEEKDAY: string;
-  PLACEMENT_HOUR_UTC: string;
-  /** Flat window for the placement round — it is not part of the food cadence. */
-  PLACEMENT_WINDOW_HOURS: string;
   /** How many new photographs the placement round puts on one card. */
   PLACEMENT_BALLOT_SIZE: string;
   /** How far back "new" reaches when the placement round draws. */
@@ -61,21 +50,12 @@ export interface Env {
    * -1 turns the slot off.
    */
   DRINK_WEEKDAY: string;
-  DRINK_HOUR_UTC: string;
-  /** Flat window for the drink slot — it does not close on a posting hour. */
-  DRINK_WINDOW_HOURS: string;
   /** Weekdays the weekly Scrandle is drawn on. Empty/-1 off. */
   WEEKLY_WEEKDAY: string;
-  WEEKLY_HOUR_UTC: string;
   /** Where the game lives on the site — the link the alert carries. */
   WEEKLY_URL: string;
   /** Weekdays the caption contest opens on, comma-separated. Empty/-1 off. */
   CAPTION_WEEKDAY: string;
-  CAPTION_HOUR_UTC: string;
-  /** How long captions are collected for before the vote opens. */
-  CAPTION_WRITING_HOURS: string;
-  /** How long the vote runs once the captions are on the board. */
-  CAPTION_VOTING_HOURS: string;
 
   // Secrets (wrangler secret put)
   DISCORD_BOT_TOKEN: string;

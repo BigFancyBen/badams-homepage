@@ -28,10 +28,9 @@ import {
 } from "./db";
 import { dishUrl, photoUpload } from "./images";
 import { pickOne, type Category } from "./matchmaking";
-import { parseWeekdays, postSlotKey } from "./schedule";
+import { closesAt, postingHours } from "./posting";
+import { parseWeekdays, postSlotKey, weeklySlotDue } from "./schedule";
 import type { Contest, ContestEntry, Dish, Env } from "./types";
-
-const HOUR = 60 * 60 * 1000;
 
 /**
  * The contest's photograph as an embed, uploaded with the message when it can
@@ -163,7 +162,7 @@ function captionLines(entries: ContestEntry[]): string {
 /**
  * Opens a contest: draws one photograph and posts it with a button.
  *
- * Runs on the weekdays in CAPTION_WEEKDAY at CAPTION_HOUR_UTC, keeps its own
+ * Runs with the day's post on the weekdays in CAPTION_WEEKDAY, keeps its own
  * slot key so it never claims the food schedule's hour, and refuses while
  * another contest is still live — two open contests would split both the
  * writing and the voting, and there is only ever one worth arguing about.
@@ -176,11 +175,7 @@ export async function postCaptionContestIfDue(
   if (!force) {
     const weekdays = parseWeekdays(env.CAPTION_WEEKDAY);
     if (weekdays.length === 0) return false;
-
-    const date = new Date(now);
-    if (!weekdays.includes(date.getUTCDay())) return false;
-    if (date.getUTCHours() !== Number(env.CAPTION_HOUR_UTC || "16")) return false;
-    if (date.getUTCMinutes() !== 0) return false;
+    if (!weeklySlotDue(now, weekdays, await postingHours(env, now))) return false;
 
     if ((await getState(env, "last_caption_slot")) === postSlotKey(now)) {
       return false;
@@ -207,8 +202,9 @@ export async function postCaptionContestIfDue(
   // Nothing in the residue categories at all, or the only one is already live.
   if (!dish) return false;
 
-  const writingCloses =
-    now + Number(env.CAPTION_WRITING_HOURS || "24") * HOUR;
+  // Each phase ends with the next day's post, so the vote opens and the
+  // result lands in that day's threads rather than at an hour of their own.
+  const writingCloses = await closesAt(env, now);
 
   const inserted = await env.DB.prepare(
     "INSERT INTO contests (dish_id, created_at, writing_closes_at) " +
@@ -299,7 +295,7 @@ async function openVoting(env: Env, contest: Contest, now: number): Promise<void
   }
 
   const entries = shuffle(await getContestEntries(env, contest.id));
-  const votingCloses = now + Number(env.CAPTION_VOTING_HOURS || "24") * HOUR;
+  const votingCloses = await closesAt(env, now);
 
   await env.DB.batch([
     env.DB.prepare(

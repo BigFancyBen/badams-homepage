@@ -3,38 +3,38 @@ main = "src/index.ts"
 compatibility_date = "2025-01-15"
 
 # Hourly on the hour: ingest, close what is due, post what is due — one tick.
-# Keep it broad and UTC — DST is handled by shifting the *_HOUR_UTC vars, never
-# the cron.
+# Keep it broad and UTC — DST is handled by shifting POST_HOUR_UTC and
+# HAPPY_HOUR_UTC, never the cron.
 [triggers]
 crons = ["0 * * * *"]
 
 [vars]
-# TWO POSTS A DAY. Every slot below is on one of two hours: 15:00 UTC (the
-# morning) or 23:00 UTC (happy hour). Whatever is due at one of them goes into
-# that half-day's thread, hung off a single channel post that lists what is
-# inside — see src/digest.ts. Anything before 1pm local is the morning thread,
-# anything after is happy hour. A new slot belongs on one of these two hours;
-# on a third it would still land in one of the two threads, just late.
+# ONE POST A DAY. Everything that closed and everything that opens goes up
+# together: a results thread and a voting thread, each hung off a channel post
+# that lists what is inside — see src/digest.ts. That is POST_HOUR_UTC, the
+# morning, on most days, and HAPPY_HOUR_UTC on a day with drinks — the drink
+# matchups' days and DRINK_ROUND_WEEKDAY — when the cooking, rounds and
+# everything else due that day wait for happy hour too. Every vote closes with
+# the next day's post, so its result is in the next day's results thread.
+# Slots below name their days, never an hour or a window. See src/posting.ts.
 DISCORD_CHANNEL_ID = "1290910290086592563"   # the food channel
 DISCORD_GUILD_ID = "108689961535934464"      # the server
 TASTER_ROLE_ID = ""              # optional; leave empty to skip pings
 IMAGE_BASE_URL = "https://www.benadams.dev"   # apex 308-redirects to www; avoid the hop
 R2_PUBLIC_BASE = "https://pub-b7525558c8974aa0aa1f10bf9856eb18.r2.dev"
 
-# Fallback window, used only when POST_HOURS_UTC is empty. On a fixed
-# schedule a matchup closes when the next one is due, so this is unused.
-VOTE_WINDOW_HOURS = "24"
 # 15:00 UTC = 9am Mountain *while MDT is in effect*. Cloudflare crons do not
-# follow DST — shift to 16 in November. Cooking and nothing else; drinks have
-# their own slot, below.
+# follow DST — shift to 16 in November.
 #
-# One hour a day rather than the two it ran as. A matchup closes when the next
-# posting hour comes round, so 9am and 9pm gave every matchup a twelve-hour
-# window and split the day in half; a single morning slot leaves each of them
-# open until the same time tomorrow. More cooking on the board comes from
-# MATCHUPS_PER_SLOT instead.
-POST_HOURS_UTC = "15"
-# Five matchups at 9am, all closing at 9am the next day.
+# One post a day rather than the two it ran as. A matchup closes when the next
+# post comes round, so 9am and 9pm gave every matchup a twelve-hour window and
+# split the day in half; one post leaves each of them open about a day. More
+# cooking on the board comes from MATCHUPS_PER_SLOT instead.
+POST_HOUR_UTC = "15"
+# 23:00 UTC = 5pm Mountain *while MDT is in effect* — shift to 00 in November,
+# same as the hour above. The day's post on a day with drinks.
+HAPPY_HOUR_UTC = "23"
+# Five matchups with the day's post, all closing with the next day's.
 #
 # The everyday pool is 577 photographs, of which 539 have never been on the
 # board, and it refills at about one a day. Counting the Wednesday five, three
@@ -50,22 +50,23 @@ POST_HOURS_UTC = "15"
 # seven. Five a day is inside what that day already proved. Revisit if the
 # average starts sliding.
 #
-# The five go into the morning thread, beside yesterday's five results.
+# The five go into the day's voting thread; yesterday's five results go into
+# its results thread.
 MATCHUPS_PER_SLOT = "5"
-# The zone those threads are named in. The cron and every *_HOUR_UTC above
-# stay UTC; this is only for turning a moment into "Thu 3 Sep" the way the
+# The zone those threads are named in. The cron and both hours above stay
+# UTC; this is only for turning a moment into "Thu 3 Sep" the way the
 # channel would say it. An IANA name, and it follows DST on its own.
 LOCAL_TIME_ZONE = "America/Denver"
 # Weekly standings post: 0 = Sunday. Set to -1 to disable.
+# In the results thread, with the day's post.
 STANDINGS_WEEKDAY = "0"
-STANDINGS_HOUR_UTC = "15"
 
 # The Scrandle on the site: ten pairs of voted-on plates, frozen into a JSON
 # file in the public bucket for the site to read, and announced in the channel.
 # Twice a week — 0 = Sunday and 3 = Wednesday, three and four days apart —
-# in the morning thread. The tick posts the standings before it, so on Sunday
-# the table comes first.
-# Unlike the rounds this is "at or after" the hour rather than on it, one draw
+# with the day's post, in a thread of its own for scores. The tick posts the
+# standings before it, so on Sunday the table comes first.
+# Unlike the rounds this is "at or after" the day's post rather than on it, one draw
 # per listed day, retried every tick until it lands. -1 disables it.
 #
 # It was once a week until the photographs stopped costing the site's image
@@ -73,22 +74,17 @@ STANDINGS_HOUR_UTC = "15"
 # puzzles' worth; daily would repeat plates about monthly. The vars keep the
 # WEEKLY_ name they shipped with.
 WEEKLY_WEEKDAY = "0,3"
-WEEKLY_HOUR_UTC = "15"
 WEEKLY_URL = "https://www.benadams.dev/scrandle/play"
 
 # The weekly place round: five places on one card, ranked best-first, posted
 # alongside the ordinary matchup rather than in place of it. Comma-separated
-# weekdays, 1 = Monday; set PLACE_WEEKDAY to -1 (or empty) to disable. In the
-# morning thread. Places are drawn nowhere else.
+# weekdays, 1 = Monday; set PLACE_WEEKDAY to -1 (or empty) to disable. With
+# the day's post. Places are drawn nowhere else.
 #
 # Once a week rather than the twice it ran as a pair: a round eats five
 # photographs instead of two, and one good ranking is worth more than two coin
 # tosses between holiday snaps.
 PLACE_WEEKDAY = "1"
-PLACE_HOUR_UTC = "15"
-# Flat window: the round is outside the food cadence, so it does not close on
-# a posting hour. A full day closes it in the next morning's thread.
-PLACE_WINDOW_HOURS = "24"
 # Five is the most buttons Discord will put in one action row, and about the
 # most photographs that stay legible on a phone. Three is the floor below which
 # the round refuses to post.
@@ -96,7 +92,7 @@ PLACE_BALLOT_SIZE = "5"
 
 # The weekly themed fives: five of one kind of plate on Wednesday, five of
 # one kind of drink on Friday. Same machinery as the place round above — its
-# own day, its own hour, a flat window, posted alongside whatever is open.
+# own day, posted alongside whatever is open.
 #
 # What is different is the draw. A five drawn from food at large is a lasagne
 # against a fry-up against a cheeseboard, and what people rank there is which
@@ -105,24 +101,21 @@ PLACE_BALLOT_SIZE = "5"
 # classifier writes beside the category. When no kind can fill a card the round
 # falls back to a mixed five rather than skipping the week.
 #
-# 3 = Wednesday, in the morning thread. Set FOOD_ROUND_WEEKDAY to -1 to
+# 3 = Wednesday. Set FOOD_ROUND_WEEKDAY to -1 to
 # disable. Note it draws five plates a week from the same pool the everyday
 # matchups draw from — see MATCHUPS_PER_SLOT above, which is sized against it.
 FOOD_ROUND_WEEKDAY = "3"
-FOOD_ROUND_HOUR_UTC = "15"
-FOOD_ROUND_WINDOW_HOURS = "24"
 FOOD_ROUND_BALLOT_SIZE = "5"
 
-# 5 = Friday, in the happy-hour thread beside the drink matchup. The tick posts
-# the round first, and the matchup's draw steers around its five.
+# 5 = Friday, beside the drink matchup. Drinks, so it makes Friday a happy-hour
+# day. The tick posts the round first, and the matchup's draw steers around
+# its five.
 DRINK_ROUND_WEEKDAY = "5"
-DRINK_ROUND_HOUR_UTC = "23"
-DRINK_ROUND_WINDOW_HOURS = "24"
 DRINK_ROUND_BALLOT_SIZE = "5"
 
 # The placement round: this week's new cooking, ranked so it arrives with a
-# rating instead of the opening one. 4 = Thursday, in the morning thread. Set
-# PLACEMENT_WEEKDAY to -1 (or empty) to disable.
+# rating instead of the opening one. 4 = Thursday. Set PLACEMENT_WEEKDAY to -1
+# (or empty) to disable.
 #
 # Thursday because it is the one day nothing else runs, and because a week's
 # cooking is mostly in by then. It draws only food nobody has voted on yet,
@@ -141,39 +134,28 @@ DRINK_ROUND_BALLOT_SIZE = "5"
 # is the whole point: a photograph posted on Tuesday is otherwise at the back
 # of a queue three months deep.
 PLACEMENT_WEEKDAY = "4"
-PLACEMENT_HOUR_UTC = "15"
-PLACEMENT_WINDOW_HOURS = "24"
 PLACEMENT_BALLOT_SIZE = "5"
 PLACEMENT_RECENT_DAYS = "14"
 
-# Drink vs drink, on a slot of its own so the 9am posts are always cooking.
-# 23:00 UTC = 5pm Mountain *while MDT is in effect* — shift to 00 in
-# November, same as the hours above. Happy hour, and clear of every other slot.
+# Drink vs drink, on a slot of its own so the cooking is always cooking. Its
+# days post at HAPPY_HOUR_UTC.
 #
 # "auto" sizes the week from the drink catalog, aiming to put every drink on
 # the board about once a month — roughly one matchup a week per eight drinks,
 # between one and seven — and packs them onto Thursday and Friday happy hours,
-# Thursday taking the odd one. Results land a day later, so happy hour runs
-# Thursday to Saturday and never on a Monday. See drinkCadence in schedule.ts.
+# Thursday taking the odd one. Results land with the next day's post, so
+# drinks never reach a Monday. See drinkCadence in schedule.ts.
 # A comma-separated list overrides it with one matchup on each listed day
 # (0 = Sunday); -1 turns the slot off entirely.
 DRINK_WEEKDAY = "auto"
-DRINK_HOUR_UTC = "23"
-# A full day, so it closes on the happy-hour tick and its result lands in that
-# thread. The tick closes before it posts, so a daily cadence never has two
-# live at once.
-DRINK_WINDOW_HOURS = "24"
 
 # The caption contest: one photograph, everybody writes a line, then everybody
-# ranks the lines. Two phases of a day each. 6 = Saturday, in the morning
-# thread: Saturday opens the writing, Sunday's thread opens the vote, Monday's
-# gives the result. Set CAPTION_WEEKDAY to -1 (or empty) to
+# ranks the lines. Each phase ends with the next day's post. 6 = Saturday:
+# Saturday opens the writing, Sunday's post opens the vote, Monday's gives the
+# result. Set CAPTION_WEEKDAY to -1 (or empty) to
 # disable. It draws only the categories nothing else has a question for:
 # ingredient, pet, document, screenshot, other.
 CAPTION_WEEKDAY = "6"
-CAPTION_HOUR_UTC = "15"
-CAPTION_WRITING_HOURS = "24"
-CAPTION_VOTING_HOURS = "24"
 
 [[d1_databases]]
 binding = "DB"

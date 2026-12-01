@@ -17,18 +17,19 @@ import { bannerImageUrl, renderCard } from "./images";
 import type { DiscordMessage, Env } from "./types";
 
 /**
- * Two posting times a day: the morning (yesterday's results, the day's
- * cooking, whichever weekly round or contest is due, the standings) and happy
- * hour (drinks).
+ * One post a day: everything that just closed and everything just opened, at
+ * the morning hour or — on a day with drinks — at happy hour. See posting.ts.
  *
- * Each half-day gets at most two channel messages, each with a thread off it:
- * one for what is open to vote on, one for what just closed — results and
- * standings. The channel message is rewritten at the end of every tick that
- * added to its thread, so it always says what is inside: "5 matchups and the
- * place round." Results and voting were once one thread, and mixed together
- * they made a scroll nobody could find their way around; then voting went on
- * the channel floor, and a morning of cards was a dozen channel posts. Two
- * threads keep the channel to two lines and each scroll to one job.
+ * A day gets at most two channel messages, each with a thread off it: one for
+ * what is open to vote on, one for what just closed — results and standings.
+ * Both go up in the same tick, results first. The channel message is rewritten
+ * at the end of every tick that added to its thread, so it always says what is
+ * inside: "5 matchups and the place round." Results and voting were once one
+ * thread, and mixed together they made a scroll nobody could find their way
+ * around; then voting went on the channel floor, and a morning of cards was a
+ * dozen channel posts; then there were two of each a day, a morning pair and a
+ * happy-hour pair. Two threads a day keep the channel to two lines and each
+ * scroll to one job.
  *
  * Inside a thread, the first post of each topic carries a heading — "Today's
  * cooking", "Place round", "Caption contest" — so the turn from one kind of
@@ -38,14 +39,12 @@ import type { DiscordMessage, Env } from "./types";
  * banner): "Vote" in blue, "Results" in green. One render a thread, and the
  * text headline alone when the render does not come back.
  *
- * Which thread is decided by the local clock, not by who is posting: anything
- * before 1pm local is morning, anything after is happy hour. The schedule in
- * wrangler.toml puts every slot on one of two hours, so in practice a tick
- * either fills the morning threads or the evening ones. A retry at an odd hour
- * or a hand-driven admin post still lands in that half of the day's thread
- * rather than opening a third.
+ * Which thread is decided by the local date, not by who is posting. A retry at
+ * an odd hour or a hand-driven admin post still lands in that day's thread
+ * rather than opening another. The time of day only names it: a thread opened
+ * after 1pm local is "Happy hour vote", with the happy-hour banner.
  *
- * A thread is opened by the first post of its half-day, not before — a slot
+ * A thread is opened by the first post of its day, not before — a slot
  * where nothing is due leaves no headline over nothing — and taken down again
  * if that first post then fails.
  */
@@ -107,8 +106,8 @@ interface DigestRow {
 }
 
 /**
- * "Vote — Mon 30 Nov", "Happy hour results — Mon 30 Nov": the thread's name
- * and the start of its headline.
+ * "Vote — Mon 30 Nov", "Happy hour results — Thu 3 Dec": the thread's name
+ * and the start of its headline. `slot` is when the thread opened.
  */
 function title(kind: DigestKind, slot: DigestSlot, now: number, env: Env): string {
   const day = dayLabel(now, env.LOCAL_TIME_ZONE);
@@ -156,18 +155,17 @@ function headline(
 
 /**
  * Rows written while voting went on the channel floor have no thread. One left
- * over from earlier in the same half-day is taken over by the next post.
+ * over from earlier in the same day is taken over by the next post.
  */
 const NO_THREAD = "";
 
 async function readDigest(
   env: Env,
   day: string,
-  slot: DigestSlot,
   kind: DigestKind
 ): Promise<DigestRow | null> {
-  return env.DB.prepare("SELECT * FROM digests WHERE day = ? AND slot = ? AND kind = ?")
-    .bind(day, slot, kind)
+  return env.DB.prepare("SELECT * FROM digests WHERE day = ? AND kind = ?")
+    .bind(day, kind)
     .first<DigestRow>();
 }
 
@@ -185,7 +183,7 @@ function withHeading(
 }
 
 /**
- * Posts into the current half-day's thread for the topic's kind — voting or
+ * Posts into the day's thread for the topic's kind — voting or
  * results — opening it if this is the first thing in it, and adds the topic's
  * item to the list its headline is built from. The headline is rewritten once,
  * by flushDigestHeadlines at the end of the tick, not once per post — a
@@ -207,7 +205,7 @@ export async function postToDigest(
   const { day, slot } = digestSlot(now, env.LOCAL_TIME_ZONE);
   const { kind, section, item } = topic;
 
-  let row = await readDigest(env, day, slot, kind);
+  let row = await readDigest(env, day, kind);
   let opened: { id: string; starterMessageId: string } | null = null;
 
   if (!row || row.thread_id === NO_THREAD) {
@@ -225,8 +223,8 @@ export async function postToDigest(
       "INSERT INTO digests " +
         "(day, slot, kind, thread_id, starter_message_id, shown, created_at) " +
         "VALUES (?, ?, ?, ?, ?, 1, ?) " +
-        "ON CONFLICT (day, slot, kind) DO UPDATE SET " +
-        "thread_id = excluded.thread_id, " +
+        "ON CONFLICT (day, kind) DO UPDATE SET " +
+        "slot = excluded.slot, thread_id = excluded.thread_id, " +
         "starter_message_id = excluded.starter_message_id, " +
         "items = '[]', shown = 1, last_section = NULL, " +
         "created_at = excluded.created_at " +
@@ -234,7 +232,7 @@ export async function postToDigest(
     )
       .bind(day, slot, kind, opened.id, opened.starterMessageId, now, NO_THREAD)
       .run();
-    row = await readDigest(env, day, slot, kind);
+    row = await readDigest(env, day, kind);
     // Lost a race with a concurrent request that opened one first: use
     // theirs, and take ours down rather than leave two headlines.
     if (row && row.thread_id !== opened.id) {
@@ -259,8 +257,8 @@ export async function postToDigest(
     // channel carries a headline over an empty thread.
     if (opened) {
       await discardThread(env, opened);
-      await env.DB.prepare("DELETE FROM digests WHERE day = ? AND slot = ? AND kind = ?")
-        .bind(day, slot, kind)
+      await env.DB.prepare("DELETE FROM digests WHERE day = ? AND kind = ?")
+        .bind(day, kind)
         .run();
     }
     throw error;
@@ -270,9 +268,9 @@ export async function postToDigest(
   // once cannot drop one another.
   await env.DB.prepare(
     "UPDATE digests SET items = json_insert(items, '$[#]', ?), last_section = ? " +
-      "WHERE day = ? AND slot = ? AND kind = ?"
+      "WHERE day = ? AND kind = ?"
   )
-    .bind(item, section, day, slot, kind)
+    .bind(item, section, day, kind)
     .run();
 
   return { message, threadId: row.thread_id };
@@ -301,9 +299,9 @@ export async function flushDigestHeadlines(env: Env, now: number): Promise<void>
         headline(row.kind, row.slot, row.created_at, env, items)
       );
       await env.DB.prepare(
-        "UPDATE digests SET shown = ? WHERE day = ? AND slot = ? AND kind = ?"
+        "UPDATE digests SET shown = ? WHERE day = ? AND kind = ?"
       )
-        .bind(items.length, row.day, row.slot, row.kind)
+        .bind(items.length, row.day, row.kind)
         .run();
     } catch {
       // Left for the next call.

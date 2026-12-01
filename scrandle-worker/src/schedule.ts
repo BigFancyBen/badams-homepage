@@ -1,18 +1,18 @@
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-/** Parsed, deduplicated, sorted. Empty means "no fixed schedule". */
-export function parsePostHours(raw: string | undefined): number[] {
-  const hours = (raw || "")
-    .split(",")
-    // Drop blanks before Number(), or an empty setting parses as [0] — an
-    // empty string coerces to 0, which is a perfectly valid hour. "No
-    // schedule" would quietly become "post at midnight".
-    .map((h) => h.trim())
-    .filter((h) => h.length > 0)
-    .map(Number)
-    .filter((h) => Number.isInteger(h) && h >= 0 && h <= 23);
-  return [...new Set(hours)].sort((a, b) => a - b);
+/**
+ * One UTC hour, 0-23, or `fallback` when the setting is blank or junk.
+ *
+ * Blank is checked before Number(), because an empty string coerces to 0 — a
+ * perfectly valid hour — and a missing setting would quietly become "post at
+ * midnight".
+ */
+export function parseHour(raw: string | undefined, fallback: number): number {
+  const trimmed = (raw || "").trim();
+  if (trimmed === "") return fallback;
+  const hour = Number(trimmed);
+  return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : fallback;
 }
 
 /** Weekdays a weekly post runs on: comma-separated, 0 = Sunday. Junk is dropped. */
@@ -24,6 +24,31 @@ export function parseWeekdays(raw: string | undefined): number[] {
     .map(Number)
     .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
   return [...new Set(days)];
+}
+
+/**
+ * The UTC hour each weekday's post goes up at, indexed 0 = Sunday.
+ *
+ * The channel gets one post a day: a results thread with everything that just
+ * closed and a voting thread with everything just opened, both at once. Most
+ * days that is the morning. On a day with drinks it is happy hour instead, and
+ * everything else due that day — the cooking, a round, the standings — waits
+ * for it, so the day still arrives as one pair of threads rather than two.
+ */
+export function postingWeek(
+  morningUtc: number,
+  happyHourUtc: number,
+  drinkDays: number[]
+): number[] {
+  return [0, 1, 2, 3, 4, 5, 6].map((day) =>
+    drinkDays.includes(day) ? happyHourUtc : morningUtc
+  );
+}
+
+/** Whether `now` is on the hour of its own day's post. */
+export function isPostHour(week: number[], now: number): boolean {
+  const date = new Date(now);
+  return date.getUTCHours() === week[date.getUTCDay()];
 }
 
 /**
@@ -49,7 +74,7 @@ export function parsePerSlot(raw: string | undefined): number {
 /**
  * The next scheduled posting time strictly after `now`.
  *
- * This is what a matchup closes on, rather than `now + VOTE_WINDOW_HOURS`.
+ * This is what a matchup closes on, rather than a stopwatch window from `now`.
  * The two are the same for a matchup posted by the cron on a named hour, but
  * they diverge the moment one is posted off-schedule — a forced admin post, or
  * a cron tick that failed and left the slot empty. A stopwatch window from an
@@ -58,15 +83,13 @@ export function parsePerSlot(raw: string | undefined): number {
  * schedule instead means whenever a matchup went up, it hands the slot back at
  * the right time and the cadence repairs itself on the next tick.
  *
- * Falls back to a fixed window when no hours are configured.
+ * Every vote closes on it — the cooking, the drinks, the rounds and both
+ * halves of the caption contest. A flat window was how a Friday drink posted
+ * at happy hour had its result land at happy hour on Saturday, hours after
+ * Saturday's morning post, in a results thread of its own. Closing on
+ * the schedule means every result arrives with the next day's post.
  */
-export function nextPostTime(
-  hours: number[],
-  now: number,
-  fallbackMs: number
-): number {
-  if (hours.length === 0) return now + fallbackMs;
-
+export function nextPostTime(week: number[], now: number): number {
   const date = new Date(now);
   const midnight = Date.UTC(
     date.getUTCFullYear(),
@@ -74,46 +97,35 @@ export function nextPostTime(
     date.getUTCDate()
   );
 
-  // Today's remaining hours, then tomorrow's. Two days is always enough: the
-  // list is non-empty, so tomorrow's first hour is a guaranteed answer.
-  for (let day = 0; day <= 1; day++) {
-    for (const hour of hours) {
-      const at = midnight + day * DAY + hour * HOUR;
-      if (at > now) return at;
-    }
+  // Today's post if it is still to come, otherwise tomorrow's. Every day has
+  // one, so the second pass always answers; the rest are belt and braces.
+  for (let day = 0; day <= 7; day++) {
+    const start = midnight + day * DAY;
+    const at = start + week[new Date(start).getUTCDay()] * HOUR;
+    if (at > now) return at;
   }
 
-  return now + fallbackMs;
+  return now + DAY;
 }
 
 /**
- * Whether a weekly slot's day, hour and minute all land on this tick.
+ * Whether a weekly slot is due on this tick: one of its days, at that day's
+ * post.
  *
- * Every slot that is not the everyday matchup asks the same three questions in
- * the same order, and there are four of them now — the place round, the
- * placement round, the drink slot and the caption contest.
- * The once-per-slot guard stays at the call site because it is a database read
- * and this file is arithmetic, but the calendar part belongs in one place.
+ * Every slot that is not the everyday matchup asks the same questions in the
+ * same order — the rounds, the drink slot and the caption contest. The
+ * once-per-slot guard stays at the call site because it is a database read and
+ * this file is arithmetic, but the calendar part belongs in one place.
  *
  * An empty weekday list means the slot is off, which is how -1 and a blank
  * setting both arrive here after parseWeekdays has dropped them.
  */
 export function weeklySlotDue(
   now: number,
-  { weekdays, hourUtc, minute = 0 }: {
-    weekdays: number[];
-    hourUtc: number;
-    minute?: number;
-  }
+  weekdays: number[],
+  week: number[]
 ): boolean {
-  if (weekdays.length === 0) return false;
-
-  const date = new Date(now);
-  return (
-    weekdays.includes(date.getUTCDay()) &&
-    date.getUTCHours() === hourUtc &&
-    date.getUTCMinutes() === minute
-  );
+  return weekdays.includes(new Date(now).getUTCDay()) && isPostHour(week, now);
 }
 
 /**
@@ -132,11 +144,10 @@ export function postSlotKey(now: number): string {
 
 /**
  * The day a moment falls on, as people in the channel would name it —
- * "Thu 3 Sep". The threads the 9am batch and its results go into are named
- * with this, so the sidebar reads as a calendar and the two halves of a day
- * pair up by eye.
+ * "Thu 3 Sep". The day's voting and results threads are named with this, so
+ * the sidebar reads as a calendar and the two threads of a day pair up by eye.
  *
- * In the configured zone rather than UTC: the 9am slot is 15:00 UTC and the
+ * In the configured zone rather than UTC: the morning post is 15:00 UTC and the
  * dates agree, but a forced post at 10pm Mountain is already tomorrow in UTC,
  * and a thread named for the wrong day would be the first thing anyone saw.
  * Assembled from parts rather than taken as a formatted string, because the
@@ -181,8 +192,9 @@ export function dayLabel(now: number, timeZone: string): string {
  * Thursday, five was every weekday — and a drink a day at 5pm made happy hour
  * a daily thread for one card, with Monday's carrying Sunday's result as well.
  * Now one a week is Thursday, and anything more is split between Thursday and
- * Friday. Every drink closes a day later, so happy hour runs Thursday to
- * Saturday and never touches the start of the week.
+ * Friday. Those two days post at happy hour rather than in the morning — see
+ * postingWeek — and every drink closes with the next day's post, so drinks
+ * never touch the start of the week.
  *
  * Returned as matchups per weekday, indexed 0 = Sunday; a zero is a day off.
  *
@@ -216,15 +228,16 @@ const SWEEP_WEEKS = 4;
 const MAX_DRINKS_PER_WEEK = 7;
 /**
  * The happy hours drinks post on. Thursday alone when there is one a week;
- * Friday joins it beside the drink five. Results land a day later, so neither
- * day's drinks reach into Sunday or Monday.
+ * Friday joins it beside the drink five. Results land with the next day's
+ * post, so neither day's drinks reach into Sunday or Monday.
  */
 const THURSDAY = 4;
 const FRIDAY = 5;
 
 /**
- * Which of the day's two threads a moment belongs to — see digest.ts. Pure,
- * so it can be tested without a Worker runtime.
+ * Whether a day's threads opened in the morning or at happy hour — see
+ * digest.ts. It only names them: a day has one voting thread and one results
+ * thread whichever it is. Pure, so it can be tested without a Worker runtime.
  */
 export type DigestSlot = "morning" | "evening";
 
@@ -234,7 +247,7 @@ export type DigestKind = "results" | "voting";
 /** Before this local hour is morning; from it on is happy hour. */
 const EVENING_FROM_HOUR = 13;
 
-/** The local date and half-day `now` falls in. */
+/** The local date `now` falls on, and which half of it. */
 export function digestSlot(
   now: number,
   timeZone: string
