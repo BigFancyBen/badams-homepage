@@ -15,14 +15,16 @@ voter ranks them, in `rounds.ts` — its own tables, its own close path, the sam
 ratings underneath. The caption contest is in `contests.ts` and is the odd one
 out: players write rather than judge, and nothing gets a rating.
 
-Two posts a day. Every morning the bot opens one thread with yesterday's
-results, five cooking matchups open for a full day, and whatever the weekday
-adds: places ranked on Monday, five of one kind of plate on Wednesday, the
-week's new cooking on Thursday, the caption contest across the weekend on
-everything left over, and the standings and the Scrandle on Sunday. At happy
-hour on Thursday and Friday a second thread carries drinks, as many as there
-is drink to post, and five of one kind of drink on Friday; their results close
-out happy hour on Saturday. There is no happy hour Sunday to Wednesday. See **Two posts a day, at most**.
+One post a day. At 9am the bot opens two threads together: one with
+everything that closed since the last post, and one with five cooking matchups
+and whatever the weekday adds — places ranked on Monday, five of one kind of
+plate on Wednesday, the week's new cooking on Thursday, the caption contest
+across the weekend on everything left over, and the standings and the Scrandle
+on Sunday. On Thursday and Friday, the days with drinks, the whole post waits
+for happy hour at 5pm and the drinks go in with the cooking: as many as there
+is drink to post, and five of one kind of drink on Friday. Every vote closes
+with the next day's post, so its result is in the next day's results thread.
+See **One post a day: a voting thread and a results thread**.
 
 The Wednesday and Friday fives are *themed*: five pastas, five steaks, five
 beers. Ranking five things asks a question a pair does not, and it only works
@@ -203,9 +205,8 @@ node ../scripts/scrandle-sign.mjs standings/1 "{\"t\":\"test\",\"rows\":[]}" --b
 **2. Backfill before the first matchup.** The hourly cron starts firing the
 moment you deploy, and with two dishes in the catalog it will happily post a
 matchup to a channel full of people. Deploy the first time with
-`POST_HOURS_UTC = ""` and no cron hour it can match — or simply an hour that is
-a long way off — run the backfill, check the catalog looks right, then set the
-real hours and redeploy.
+`crons = []`, run the backfill, check the catalog looks right, then put the
+hourly cron back and redeploy.
 
 ### Backfill
 
@@ -567,7 +568,7 @@ Posts one of the other slots on demand — `place=1` for the five-photo place
 ranking round, `drink=1` for drink-vs-drink,
 `foodround=1` and `drinkround=1` for the themed fives, `placement=1` for the
 week's new cooking — the same thing the scheduled cron does. Always overlaps,
-always gets that slot's flat window. `place=1` answers `{"posted":false}` when
+and closes with the next post like everything else. `place=1` answers `{"posted":false}` when
 fewer than three places are available to rank, or when the per-poster cap
 leaves it short; `drink=1` answers the same when the catalog holds fewer than
 two drinks or they are all one person's; `placement=1` when there is no new
@@ -803,7 +804,7 @@ counted as a second vote.
   the channel preferred is not a question. Under five drawable pairs it posts
   nothing.
   It is gated like the standings rather than like the rounds: any tick on
-  one of the `WEEKLY_WEEKDAY` days at or after `WEEKLY_HOUR_UTC`, once per day
+  one of the `WEEKLY_WEEKDAY` days at or after that day's post, once per day
   — Sunday and Wednesday. It kept the name from when it was one a week.
   The order is publish, announce, record, and a puzzle is read back from its
   numbered file if it is already there — so a tick that published and then
@@ -868,18 +869,22 @@ counted as a second vote.
   nobody voted in is the one exception — it is edited in place and gets no
   post, since there is nothing to reveal and a new message to say so would be
   the loudest thing the bot did all day.
-- **Two posting times a day: a voting thread and a results thread.**
-  Each half-day puts at most two messages on the channel, each with a thread
-  off it. "Vote — Mon 30 Nov" holds what is open to vote on: the day's five
-  matchups and whatever weekly thing is due — the place, food or placement
-  round, the caption contest. "Results — Mon 30 Nov" holds what just closed:
-  yesterday's matchup and round results, the caption contest result, the
-  standings. Happy hour gets "Happy hour vote" and "Happy hour results" for
-  drinks. Each channel message is rewritten when its thread grows, so it
+- **One post a day: a voting thread and a results thread.**
+  Each day puts at most two messages on the channel, each with a thread off
+  it, and both go up in the same tick. "Vote — Mon 30 Nov" holds what is open
+  to vote on: the day's five matchups and whatever weekly thing is due — the
+  place, food or placement round, the caption contest. "Results — Mon 30 Nov"
+  holds what just closed: yesterday's matchup and round results, the caption
+  contest result, the standings. That is `POST_HOUR_UTC`, 9am, on most days.
+  On a day with drinks — the drink matchups' days and `DRINK_ROUND_WEEKDAY`,
+  so Thursday and Friday — it is `HAPPY_HOUR_UTC`, 5pm, and everything else
+  due that day waits for it; those threads are "Happy hour vote" and "Happy
+  hour results". `src/posting.ts` works the week out, once a tick, since which
+  days have drinks depends on the drink catalog. Each channel message is rewritten when its thread grows, so it
   always lists what is inside: "5 matchups and the place round.", "5 results
   and the standings." The Scrandle is the one other channel post, with a
   thread of its own for scores. The banners ("Vote" in blue, "Results" in
-  green, with the half-day and the date) are rendered by
+  green, with morning or happy hour and the date) are rendered by
   `app/api/scrandle/banner` like any other card and ride on the message the
   thread hangs off; one that does not render leaves the text headline alone.
   Inside a thread, the first post of each topic starts with a `###` heading
@@ -888,12 +893,14 @@ counted as a second vote.
   which would cost a subrequest per topic. Results and voting were one thread
   until migration 0015, which made a scroll nobody could find their way
   around; then voting went on the channel floor, which was a dozen channel
-  posts a morning. Every slot in `wrangler.toml` sits on one of two hours,
-  and every round's window is a whole day so its result lands on the same
-  hour. Which half-day is decided by the local clock (`LOCAL_TIME_ZONE`) —
-  before 1pm is morning, after is happy hour — so a retry or a hand-driven
-  admin post still lands in that half of the day. The `digests` table
-  (migrations 0014 and 0015, keyed by day, half-day and kind) is how the
+  posts a morning; then each half-day had a pair of its own, and a Friday
+  drink closing at happy hour on Saturday opened a results thread hours after
+  Saturday's morning one. No slot has an hour or a window of its own now:
+  every slot names its days, posts with that day's post, and closes with the
+  next one, so results and voting always arrive together. Which day's threads
+  is decided by the local date (`LOCAL_TIME_ZONE`), so a retry or a
+  hand-driven admin post still lands in that day's. The `digests` table
+  (migrations 0014 to 0016, keyed by day and kind) is how the
   second post finds the thread the first one opened, and remembers the newest
   post's topic for the headings; a thread is opened by its first post and
   taken down
@@ -923,23 +930,26 @@ counted as a second vote.
   for rounds that closed before the result got a post of its own.
 - **The cursor advances only after a batch commits**, so a failed tick replays
   cleanly on the next hour. Cron does not retry.
-- **A matchup closes when the next one is due**, not a fixed span after it went
-  up. `POST_HOURS_UTC` is the schedule and `closes_at` is derived from it, so a
-  matchup posted off-schedule — a forced `/admin/post-matchup`, or a slot
-  missed because a tick failed — still hands its slot back at the right hour.
-  Measuring the window from post time instead lets an off-hour post stay open
-  across the next named hour, and since an open matchup blocks posting, that
-  cycle is silently skipped. `VOTE_WINDOW_HOURS` is only the fallback for when
-  no hours are configured.
+- **Everything closes when the next post is due**, not a fixed span after it
+  went up. The week of post hours is the schedule and `closes_at` is derived
+  from it — for matchups, rounds, drinks and both phases of the caption
+  contest — so a matchup posted off-schedule, by a forced
+  `/admin/post-matchup` or after a tick failed, still hands its slot back at
+  the right hour. Measuring the window from post time instead lets an off-hour
+  post stay open across the next post, and since an open matchup blocks
+  posting, that cycle is silently skipped. It also means a vote is open for
+  about a day rather than exactly one: sixteen hours from Friday's happy hour
+  to Saturday morning, thirty-two from Wednesday morning to Thursday's happy
+  hour.
 - **One post per named hour**, enforced by comparing slot keys rather than
   elapsed time. An elapsed-time floor has the same cycle-skipping failure: set
   near the cadence, it blocks the scheduled post whenever the previous one was
   early.
-- **Cron hours are UTC and ignore DST.** `POST_HOURS_UTC = "15"` is 9am
+- **Cron hours are UTC and ignore DST.** `POST_HOUR_UTC = "15"` is 9am
   Mountain under MDT and 8am under MST — shift to `"16"` in November.
-  `PLACE_HOUR_UTC`, `DRINK_HOUR_UTC`, `CAPTION_HOUR_UTC` and `WEEKLY_HOUR_UTC`
-  are the same story and need shifting with it. The clock lives entirely in these vars: the cron stays broad and
-  UTC, and ticks on the hour.
+  `HAPPY_HOUR_UTC` is the same story and needs shifting with it. The clock
+  lives entirely in these two vars: the cron stays broad and UTC, and ticks on
+  the hour.
 - **`MATCHUPS_PER_SLOT` matchups at a time**, with a single exception. The
   slot posts that many together and then refuses, even when forced, because a
   sixth live matchup on a slot of five splits the vote the same way a second
@@ -977,12 +987,12 @@ counted as a second vote.
   every one of them still took seven votes. Five a day sits inside what that
   day already proved. If that average starts sliding, this is the number to
   turn down.
-- **The 9am posts are cooking, and only cooking.** The everyday draw
+- **The everyday matchups are cooking, and only cooking.** The everyday draw
   is fixed to `food`. `drink` and `place` are drawn on a slot of their
-  own: a five-photo place ranking round on `PLACE_WEEKDAY` (Monday noon by
-  default), drink against drink on `DRINK_WEEKDAY` (Thursday and Friday happy hour, 5pm Mountain). Each overlaps whatever is open,
-  gets a flat window instead of closing on a posting hour, and keeps its own
-  slot key so posting one never consumes a food slot. Setting any of the
+  own: a five-photo place ranking round on `PLACE_WEEKDAY` (Monday by
+  default), drink against drink on `DRINK_WEEKDAY` (Thursday and Friday, which
+  makes those days post at happy hour). Each overlaps whatever is open and
+  keeps its own slot key so posting one never consumes a food slot. Setting any of the
   `*_WEEKDAY` vars to `"-1"` turns that slot off.
 
   Drinks shared the everyday slots until they didn't. Both halves of a pair
@@ -1044,9 +1054,9 @@ counted as a second vote.
   week: roughly one matchup a week per eight drinks, clamped between one and
   seven. They are packed onto two happy hours rather than spread one a day:
   eight drinks is one on Thursday, sixteen is one Thursday and one Friday,
-  fifty-two is four Thursday and three Friday. Every drink closes a day later,
-  so happy hour is Thursday to Saturday and never a Monday — spread out, it was
-  a daily thread for one card, and Monday carried Sunday's result too. Below two drinks, or two people with a drink, there is no schedule at
+  fifty-two is four Thursday and three Friday. Every drink closes with the
+  next day's post, so drinks never reach a Monday — spread out, it was a daily
+  thread for one card, and Monday carried Sunday's result too. Below two drinks, or two people with a drink, there is no schedule at
   all — a matchup never pits someone against himself, so no pair exists to
   draw. An explicit comma-separated list overrides the whole thing, one matchup
   on each listed day.

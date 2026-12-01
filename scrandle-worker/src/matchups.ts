@@ -15,7 +15,6 @@ import { postToDigest, TOPICS, type Topic } from "./digest";
 import {
   chefStandings,
   countOpenStandardMatchups,
-  drinkPool,
   getDish,
   getDueMatchups,
   getMatchup,
@@ -39,14 +38,13 @@ import {
 import { pickPair } from "./matchmaking";
 import { overtakeLines, overtakes, standingsRows } from "./standings";
 import {
-  drinkCadence,
-  nextPostTime,
-  parsePerSlot,
-  parsePostHours,
-  parseWeekdays,
-  postSlotKey,
-  weeklySlotDue,
-} from "./schedule";
+  closesAt as postClosesAt,
+  drinkMatchupsPerDay,
+  isPostTime,
+  postedToday,
+  postingHours,
+} from "./posting";
+import { parsePerSlot, postSlotKey, weeklySlotDue } from "./schedule";
 import type { Dish, Env, Matchup } from "./types";
 
 const HOUR = 60 * 60 * 1000;
@@ -67,7 +65,7 @@ function voteButtons(matchupId: number) {
  * Creates the row, renders the card against its id, posts it, and records the
  * message. Shared by the everyday matchup and the bonuses.
  *
- * The card goes into the half-day's thread (see digest.ts), and the thread is
+ * The card goes into the day's voting thread (see digest.ts), and the thread is
  * written on the row: every later edit of the card and every link to it has
  * to know which channel it is actually in.
  */
@@ -160,18 +158,19 @@ export function postDrawnPair(
 }
 
 /**
- * Posts the slot's everyday matchups: `MATCHUPS_PER_SLOT` of them, together, on
- * a named hour. Deliberately does not ping the Tasters role — a ping tied to a
- * matchup would correlate with new dishes entering the pool, which is a tell.
+ * Posts the day's everyday matchups: `MATCHUPS_PER_SLOT` of them, together, with
+ * the day's post — see posting.ts. Deliberately does not ping the Tasters role
+ * — a ping tied to a matchup would correlate with new dishes entering the
+ * pool, which is a tell.
  *
  * Several at once rather than several times a day. A matchup closes when the
- * next posting hour comes round, so spreading the day's cooking across five
- * hours would cut every vote window to a fifth; posting the five together at
- * one hour leaves each of them open until the same hour tomorrow. Nobody has to
- * be in the channel at the right moment to get a vote in.
+ * next post comes round, so spreading the day's cooking across five hours
+ * would cut every vote window to a fifth; posting the five together leaves
+ * each of them open about a day. Nobody has to be in the channel at the right
+ * moment to get a vote in.
  *
- * In the half-day's voting thread, under a heading shared with the rest of the
- * morning's cooking — see digest.ts.
+ * In the day's voting thread, under a heading shared with the rest of the
+ * day's cooking — see digest.ts.
  */
 export async function postMatchupIfDue(
   env: Env,
@@ -182,18 +181,11 @@ export async function postMatchupIfDue(
     count,
   }: { force?: boolean; overlap?: boolean; count?: number } = {}
 ): Promise<boolean> {
-  const hours = parsePostHours(env.POST_HOURS_UTC);
-
   if (!force) {
-    // Post on named hours rather than "N hours since the last one". Elapsed
+    // Post on the day's hour rather than "N hours since the last one". Elapsed
     // time drifts: one late post pushes every post after it, and within days
     // the matchup is landing at an arbitrary hour. Fixed hours stay put.
-    //
-    // Checked before anything reads the database, so the twenty-three ticks a
-    // day that are not a posting hour cost nothing.
-    if (hours.length > 0 && !hours.includes(new Date(now).getUTCHours())) {
-      return false;
-    }
+    if (!(await isPostTime(env, now))) return false;
 
     // One batch per named hour, so a retry inside the same hour cannot
     // double-post. Deliberately not an elapsed-time floor — see postSlotKey.
@@ -211,8 +203,7 @@ export async function postMatchupIfDue(
   // stacking a fresh batch on top of a stuck one.
   //
   // A bonus is one matchup and ignores the cap outright: it is posted by hand
-  // to run beside the scheduled batch, and its window is a flat span rather
-  // than the next posting hour, so counting it in would have the day's slot
+  // to run beside the scheduled batch, so counting it in would have the day's slot
   // shrink by one every time somebody exercised the admin route.
   //
   // `count` is the admin route asking for a batch size of its own. It replaces
@@ -222,15 +213,12 @@ export async function postMatchupIfDue(
   const wanted = overlap ? 1 : perSlot - (await countOpenStandardMatchups(env));
   if (wanted < 1) return false;
 
-  // Every matchup in a batch closes at the same moment: the next posting hour,
-  // not a fixed span from right now. With one hour a day that is a full day of
-  // voting, and a forced post at an odd hour still hands its slot back on time
-  // rather than running past the next scheduled one and blocking it.
-  const closesAt = nextPostTime(
-    hours,
-    now,
-    Number(env.VOTE_WINDOW_HOURS || "24") * HOUR
-  );
+  // Every matchup in a batch closes at the same moment: the next day's post,
+  // not a fixed span from right now. That is about a day of voting — sixteen
+  // hours from a happy-hour post to a morning one, thirty-two the other way —
+  // and a forced post at an odd hour still hands its slot back on time rather
+  // than running past the next scheduled one and blocking it.
+  const closesAt = await postClosesAt(env, now);
 
   // Excluding live photographs is unconditional, and the list grows as the
   // batch is drawn — the same photograph in two of this morning's five
@@ -306,10 +294,6 @@ interface BonusSchedule {
   category: "drink";
   /** Weekdays it fires on, 0 = Sunday. Empty disables it. */
   weekdays: number[];
-  hourUtc: number;
-  /** Minute of the hour it fires on. The cron only ticks on :00. */
-  minute: number;
-  windowHours: number;
   /** How many matchups the slot puts up together. */
   perSlot: number;
   /** State key for the once-per-slot guard. Each bonus keeps its own. */
@@ -322,15 +306,12 @@ interface BonusSchedule {
 
 /**
  * A bonus matchup: a category of its own, on days of its own. Three things make
- * it separate from the everyday matchup rather than a flag on it.
+ * it separate from the everyday matchup rather than a flag on it — two, now
+ * that it closes with the next day's post like everything else.
  *
  * It runs *beside* whatever ordinary matchup is open — that is what makes it a
  * bonus — so it deliberately skips the one-at-a-time rule, drawing on the same
  * exception the admin overlap flag uses.
- *
- * It gets a flat window instead of closing on the next posting hour. It is not
- * part of the food cadence and must not hand its slot to it: closing on the
- * schedule would end it the same evening.
  *
  * And it keeps its own slot key, so posting one never marks the food slot as
  * used. Its category is drawn only here — the everyday matchup filters it out.
@@ -345,7 +326,8 @@ async function postBonusMatchupIfDue(
   force: boolean
 ): Promise<boolean> {
   if (!force) {
-    if (!weeklySlotDue(now, schedule)) return false;
+    const week = await postingHours(env, now);
+    if (!weeklySlotDue(now, schedule.weekdays, week)) return false;
 
     // One per named slot, so an hourly retry cannot double-post. Same
     // reasoning as last_matchup_slot, on a key of its own.
@@ -365,7 +347,7 @@ async function postBonusMatchupIfDue(
   // same partial-batch rules as the everyday five: the list of live photographs
   // grows as the batch is drawn, a failure stops the batch, and whatever went up
   // stays up and spends the slot.
-  const closesAt = now + schedule.windowHours * HOUR;
+  const closesAt = await postClosesAt(env, now);
   let posted = 0;
   let failure: unknown = null;
 
@@ -411,8 +393,8 @@ async function postBonusMatchupIfDue(
 
 /**
  * Drink against drink, on a slot of its own at a cadence set by how much drink
- * there is. Its own category, its own hour, its own slot key, running
- * alongside whatever is open.
+ * there is. Its own category and its own slot key, running alongside whatever
+ * is open. Its days are the ones that post at happy hour — see posting.ts.
  *
  * What is different is that its days are computed rather than configured.
  * `DRINK_WEEKDAY` is normally left at "auto", which asks the catalog — see
@@ -423,25 +405,14 @@ export async function postDrinkMatchupIfDue(
   now: number,
   { force = false }: { force?: boolean } = {}
 ): Promise<boolean> {
-  const hourUtc = Number(env.DRINK_HOUR_UTC || "23");
-
   // The hour gate first, before the cadence is worked out at all. Deciding the
   // days means counting the drinks, and there is no point paying for that on
-  // the twenty-three ticks a day that could not post whatever it said.
-  if (!force && new Date(now).getUTCHours() !== hourUtc) return false;
+  // the ticks that could not post whatever it said.
+  if (!force && !(await isPostTime(env, now))) return false;
 
-  const configured = (env.DRINK_WEEKDAY ?? "auto").trim();
-  // An explicit list is one matchup per listed day, as it always was.
-  let weekdays: number[];
-  let perSlot = 1;
-  if (configured === "" || configured === "auto") {
-    const pool = await drinkPool(env);
-    const perDay = drinkCadence(pool.count, pool.posters);
-    weekdays = perDay.flatMap((n, day) => (n > 0 ? [day] : []));
-    perSlot = perDay[new Date(now).getUTCDay()] || 1;
-  } else {
-    weekdays = parseWeekdays(configured);
-  }
+  const perDay = await drinkMatchupsPerDay(env);
+  const weekdays = perDay.flatMap((n, day) => (n > 0 ? [day] : []));
+  const perSlot = perDay[new Date(now).getUTCDay()] || 1;
 
   return postBonusMatchupIfDue(
     env,
@@ -449,9 +420,6 @@ export async function postDrinkMatchupIfDue(
     {
       category: "drink",
       weekdays,
-      hourUtc,
-      minute: 0,
-      windowHours: Number(env.DRINK_WINDOW_HOURS || "24"),
       perSlot,
       slotState: "last_drink_slot",
       preamble: "Drink vs drink.",
@@ -612,7 +580,7 @@ async function closeOne(env: Env, matchup: Matchup, now: number): Promise<void> 
  * already inert: a click on a closed matchup is turned away by the interaction
  * handler, which reads the row rather than the message.
  *
- * Every result goes into the current half-day's thread — see digest.ts.
+ * Every result goes into the day's results thread — see digest.ts.
  */
 async function postResult(
   env: Env,
@@ -705,9 +673,8 @@ export async function postStandingsIfDue(
   const weekday = Number(env.STANDINGS_WEEKDAY ?? "-1");
   if (weekday < 0) return false;
 
-  const date = new Date(now);
-  if (date.getUTCDay() !== weekday) return false;
-  if (date.getUTCHours() < Number(env.STANDINGS_HOUR_UTC || "17")) return false;
+  if (new Date(now).getUTCDay() !== weekday) return false;
+  if (!(await postedToday(env, now))) return false;
 
   const lastAt = Number(await getState(env, "last_standings_at")) || 0;
   if (now - lastAt < 6 * 24 * HOUR) return false;

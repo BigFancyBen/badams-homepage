@@ -2,6 +2,7 @@ import { openThread } from "./discord";
 import { ARCHIVE_AFTER_A_WEEK } from "./digest";
 import { getState, setState } from "./db";
 import { dishFocus, dishUrl } from "./images";
+import { postingHours } from "./posting";
 import { parseWeekdays } from "./schedule";
 import { drawRounds, weeklyDue } from "./weekly-draw";
 import type { Dish, Env } from "./types";
@@ -143,7 +144,7 @@ function putJson(env: Env, key: string, body: string): Promise<unknown> {
  * already found the first. The worst case is the alert arriving a tick late.
  *
  * It does not ping. The standings are the one post that does, and this goes
- * out an hour after them.
+ * out right after them.
  */
 export async function postWeeklyIfDue(
   env: Env,
@@ -153,7 +154,9 @@ export async function postWeeklyIfDue(
   if (!force) {
     const due = weeklyDue(now, {
       weekdays: parseWeekdays(env.WEEKLY_WEEKDAY),
-      hourUtc: Number(env.WEEKLY_HOUR_UTC || "18"),
+      // At or after the day's post, so on the days they share it goes up
+      // with the standings rather than at an hour of its own.
+      hourUtc: (await postingHours(env, now))[new Date(now).getUTCDay()],
       lastAt: Number(await getState(env, "last_weekly_at")) || 0,
     });
     if (!due) return false;

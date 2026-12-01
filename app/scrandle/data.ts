@@ -341,7 +341,7 @@ export const PHASES: Phase[] = [
     blocks: [
       {
         kind: "p",
-        text: "Same hourly tick. On a named hour from `POST_HOURS_UTC` the slot posts `MATCHUPS_PER_SLOT` matchups together — three, at 9am — and then refuses until they close. A matchup closes when the next posting hour comes round rather than a fixed span after it went up, so with one hour a day that is a full day of voting, and a post made off-schedule still hands its slot back on time. The cap counts what is open rather than what went out, so a batch that failed to close is topped back up rather than stacked on. **Pair selection:**",
+        text: "Same hourly tick. With the day's post — `POST_HOUR_UTC`, or `HAPPY_HOUR_UTC` on a day with drinks — the slot posts `MATCHUPS_PER_SLOT` matchups together and then refuses until they close. A matchup closes when the next day's post comes round rather than a fixed span after it went up, so that is about a day of voting, and a post made off-schedule still hands its slot back on time. The cap counts what is open rather than what went out, so a batch that failed to close is topped back up rather than stacked on. **Pair selection:**",
       },
       {
         kind: "ol",
@@ -462,7 +462,7 @@ export const PHASES: Phase[] = [
       },
       {
         kind: "p",
-        text: "Posted on `STANDINGS_WEEKDAY` after `STANDINGS_HOUR_UTC`, at most once every six days. This is the only post that pings @Tasters.",
+        text: "Posted on `STANDINGS_WEEKDAY` with the day's post, at most once every six days. This is the only post that pings @Tasters.",
       },
     ],
   },
@@ -525,11 +525,10 @@ export const PLAIN_VARS = [
   "TASTER_ROLE_ID",
   "IMAGE_BASE_URL",
   "R2_PUBLIC_BASE",
-  "VOTE_WINDOW_HOURS",
-  "POST_HOURS_UTC",
+  "POST_HOUR_UTC",
+  "HAPPY_HOUR_UTC",
   "MATCHUPS_PER_SLOT",
   "STANDINGS_WEEKDAY",
-  "STANDINGS_HOUR_UTC",
 ];
 
 export const OPEN_QUESTIONS = [

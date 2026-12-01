@@ -44,10 +44,9 @@ import {
   type Category,
 } from "./matchmaking";
 import { postDrawnPair } from "./matchups";
+import { closesAt, postingHours } from "./posting";
 import { parseWeekdays, postSlotKey, weeklySlotDue } from "./schedule";
 import type { Dish, Env, Round, RoundDish } from "./types";
-
-const HOUR = 60 * 60 * 1000;
 
 /**
  * A ranking round.
@@ -219,9 +218,7 @@ interface RoundSchedule {
   category: Category;
   /** Weekdays it fires on, 0 = Sunday. Empty disables the slot. */
   weekdays: number[];
-  hourUtc: number;
   size: number;
-  windowHours: number;
   /** State key for the once-per-slot guard. Each round keeps its own. */
   slotState: string;
   /** The words before the dash: "Bonus round — rank the places." */
@@ -237,10 +234,10 @@ interface RoundSchedule {
 /**
  * A weekly ranking round.
  *
- * Runs on the weekdays listed in its own var at its own hour, keeps its own
- * slot key so it never claims the food schedule's hour, and takes a flat
- * window rather than closing on a posting hour — it is not part of the food
- * cadence and must not hand its slot to it.
+ * Runs with the day's post on the weekdays listed in its own var, keeps its
+ * own slot key so it never claims the food schedule's slot, and closes with
+ * the next day's post like everything else, so its result arrives in the
+ * results thread beside the day's matchups.
  *
  * It overlaps whatever is open, like every other bonus. What it does not
  * overlap is the photographs: everything already live is kept out of the draw,
@@ -253,7 +250,8 @@ async function postRoundIfDue(
   force: boolean
 ): Promise<boolean> {
   if (!force) {
-    if (!weeklySlotDue(now, schedule)) return false;
+    const week = await postingHours(env, now);
+    if (!weeklySlotDue(now, schedule.weekdays, week)) return false;
 
     // One per named slot, so an hourly retry cannot double-post.
     if ((await getState(env, schedule.slotState)) === postSlotKey(now)) {
@@ -288,7 +286,7 @@ async function postRoundIfDue(
     schedule.category,
     draw.dishes,
     now,
-    now + schedule.windowHours * HOUR,
+    await closesAt(env, now),
     schedule.opener
   );
 
@@ -314,9 +312,7 @@ export function postPlaceRoundIfDue(
     {
       category: "place",
       weekdays: parseWeekdays(env.PLACE_WEEKDAY),
-      hourUtc: Number(env.PLACE_HOUR_UTC || "18"),
       size: Number(env.PLACE_BALLOT_SIZE || "5"),
-      windowHours: Number(env.PLACE_WINDOW_HOURS || "24"),
       slotState: "last_place_slot",
       opener: "Bonus round",
       themed: false,
@@ -354,9 +350,7 @@ export function postFoodRoundIfDue(
     {
       category: "food",
       weekdays: parseWeekdays(env.FOOD_ROUND_WEEKDAY),
-      hourUtc: Number(env.FOOD_ROUND_HOUR_UTC || "18"),
       size: Number(env.FOOD_ROUND_BALLOT_SIZE || "5"),
-      windowHours: Number(env.FOOD_ROUND_WINDOW_HOURS || "24"),
       slotState: "last_food_round_slot",
       opener: "The weekly five",
       themed: true,
@@ -385,9 +379,7 @@ export function postDrinkRoundIfDue(
     {
       category: "drink",
       weekdays: parseWeekdays(env.DRINK_ROUND_WEEKDAY),
-      hourUtc: Number(env.DRINK_ROUND_HOUR_UTC || "22"),
       size: Number(env.DRINK_ROUND_BALLOT_SIZE || "5"),
-      windowHours: Number(env.DRINK_ROUND_WINDOW_HOURS || "24"),
       slotState: "last_drink_round_slot",
       opener: "The weekly five",
       themed: true,
@@ -429,10 +421,11 @@ export async function postPlacementRoundIfDue(
   { force = false }: { force?: boolean } = {}
 ): Promise<boolean> {
   if (!force) {
-    const due = weeklySlotDue(now, {
-      weekdays: parseWeekdays(env.PLACEMENT_WEEKDAY),
-      hourUtc: Number(env.PLACEMENT_HOUR_UTC || "19"),
-    });
+    const due = weeklySlotDue(
+      now,
+      parseWeekdays(env.PLACEMENT_WEEKDAY),
+      await postingHours(env, now)
+    );
     if (!due) return false;
 
     // One per named slot, so an hourly retry cannot double-post.
@@ -457,7 +450,7 @@ export async function postPlacementRoundIfDue(
   // Nothing new this week, or whatever is live already holds it.
   if (fresh.length === 0) return false;
 
-  const closesAt = now + Number(env.PLACEMENT_WINDOW_HOURS || "24") * HOUR;
+  const closes = await closesAt(env, now);
 
   // Three is the fewest that is a ranking rather than a matchup wearing an
   // unfamiliar card. Below it there is still a question worth asking, so a
@@ -465,8 +458,8 @@ export async function postPlacementRoundIfDue(
   // normal case here, not the edge one.
   const posted =
     fresh.length >= BALLOT_MIN
-      ? await postPlacementCard(env, fresh, now, closesAt)
-      : await postPlacementPair(env, fresh, now, closesAt, live);
+      ? await postPlacementCard(env, fresh, now, closes)
+      : await postPlacementPair(env, fresh, now, closes, live);
 
   // Only a slot that actually posted is a slot used. A week whose single new
   // photograph had no legal opponent should be tried again on the next tick,

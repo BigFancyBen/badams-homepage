@@ -18,16 +18,24 @@ import {
   describeItems,
   digestSlot,
   drinkCadence,
+  isPostHour,
   nextPostTime,
+  parseHour,
   parsePerSlot,
-  parsePostHours,
   parseWeekdays,
+  postingWeek,
   postSlotKey,
+  weeklySlotDue,
 } from "../src/schedule.ts";
 
 const HOUR = 3600e3;
-const FALLBACK = 12 * HOUR;
-const HOURS = parsePostHours("15,3");
+const DAY = 24 * HOUR;
+
+// The live shape: 9am Mountain most days, 5pm on Thursday and Friday, which
+// are the days drinks post on. Sunday first.
+const MORNING = 15;
+const HAPPY = 23;
+const WEEK = postingWeek(MORNING, HAPPY, [4, 5]);
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -43,13 +51,15 @@ function check(name, actual, expected) {
 }
 
 const iso = (ms) => new Date(ms).toISOString().replace(".000Z", "Z");
-const closesFor = (at) => iso(nextPostTime(HOURS, Date.parse(at), FALLBACK));
+const closesFor = (at) => iso(nextPostTime(WEEK, Date.parse(at)));
 
-console.log("parsePostHours");
-check("sorts and dedupes", HOURS, [3, 15]);
-check("drops junk and out-of-range", parsePostHours("15, x, 99, -1, 3, 3"), [3, 15]);
-check("empty string", parsePostHours(""), []);
-check("undefined", parsePostHours(undefined), []);
+console.log("parseHour");
+check("an hour", parseHour("15", 9), 15);
+check("whitespace is trimmed", parseHour(" 0 ", 9), 0);
+check("blank is the fallback, not midnight", parseHour("", 9), 9);
+check("undefined is the fallback", parseHour(undefined, 9), 9);
+check("out of range is the fallback", parseHour("24", 9), 9);
+check("junk is the fallback", parseHour("3pm", 9), 9);
 
 console.log("\nparsePerSlot");
 check("the configured batch", parsePerSlot("5"), 5);
@@ -63,53 +73,47 @@ check("negatives likewise", parsePerSlot("-2"), 1);
 check("a fraction is not a count", parsePerSlot("2.5"), 1);
 check("a typo cannot empty the catalog", parsePerSlot("300"), 10);
 
-// The live schedule: one named hour, five matchups on it, each open until the
-// same hour tomorrow. The point of moving the cadence off POST_HOURS_UTC is
-// that adding matchups no longer shortens the window, so that is what to
-// assert — under the old two-hour schedule these would have been 12 apart.
-console.log("\nthe 9am batch");
-const NINE_AM = parsePostHours("15");
-check("one named hour a day", NINE_AM, [15]);
-const posted = Date.parse("2026-09-02T15:00:00.4Z");
-const batchCloses = nextPostTime(NINE_AM, posted, FALLBACK);
-check("the batch closes on tomorrow's slot", iso(batchCloses), "2026-09-03T15:00:00Z");
-check("which is a full day of voting", Math.round((batchCloses - posted) / HOUR), 24);
+console.log("\npostingWeek");
+check("drink days post at happy hour, the rest in the morning", WEEK, [15, 15, 15, 15, 23, 23, 15]);
+check("no drinks is mornings all week", postingWeek(15, 23, []), [15, 15, 15, 15, 15, 15, 15]);
+check("Thursday's post is at happy hour", isPostHour(WEEK, Date.parse("2026-09-03T23:00:00Z")), true);
+check("and not in the morning", isPostHour(WEEK, Date.parse("2026-09-03T15:00:00Z")), false);
+check("Wednesday's is in the morning", isPostHour(WEEK, Date.parse("2026-09-02T15:00:00Z")), true);
+check("and not at happy hour", isPostHour(WEEK, Date.parse("2026-09-02T23:00:00Z")), false);
 check(
-  "five matchups posted together are one slot, not five",
-  new Set([1, 2, 3, 4, 5].map((i) => postSlotKey(posted + i))).size,
-  1
+  "a weekly slot fires with its day's post",
+  weeklySlotDue(Date.parse("2026-09-04T23:00:00Z"), [5], WEEK),
+  true
 );
+check(
+  "and not at the hour it used to have",
+  weeklySlotDue(Date.parse("2026-09-03T15:00:00Z"), [4], WEEK),
+  false
+);
+check("an empty weekday list is off", weeklySlotDue(Date.parse("2026-09-02T15:00:00Z"), [], WEEK), false);
 
 console.log("\nnextPostTime");
 check(
-  "regression: off-hour post closes at the next slot, not 12h later",
+  "regression: off-hour post closes at the next post, not a window later",
   closesFor("2026-08-21T06:32:53Z"),
-  "2026-08-21T15:00:00Z"
+  "2026-08-21T23:00:00Z"
 );
+check("Wednesday's post closes with Thursday's happy hour", closesFor("2026-09-02T15:00:00.4Z"), "2026-09-03T23:00:00Z");
+check("Thursday's with Friday's", closesFor("2026-09-03T23:00:00.4Z"), "2026-09-04T23:00:00Z");
+check("Friday's with Saturday morning's", closesFor("2026-09-04T23:00:00.4Z"), "2026-09-05T15:00:00Z");
+check("Saturday's with Sunday's", closesFor("2026-09-05T15:00:00.4Z"), "2026-09-06T15:00:00Z");
 check(
-  "scheduled 15:00 post gets the full 12 hours",
-  closesFor("2026-08-21T15:00:00.123Z"),
-  "2026-08-22T03:00:00Z"
+  "a forced post on a Thursday morning closes at that evening's post",
+  closesFor("2026-09-03T10:00:00Z"),
+  "2026-09-03T23:00:00Z"
 );
-check(
-  "scheduled 03:00 post gets the full 12 hours",
-  closesFor("2026-08-21T03:00:00.123Z"),
-  "2026-08-21T15:00:00Z"
-);
-check("a second before a slot", closesFor("2026-08-21T14:59:59Z"), "2026-08-21T15:00:00Z");
-check("evening wraps to tomorrow", closesFor("2026-08-21T23:30:00Z"), "2026-08-22T03:00:00Z");
-check("midnight", closesFor("2026-08-21T00:00:00Z"), "2026-08-21T03:00:00Z");
-check("crosses month end", closesFor("2026-08-31T16:00:00Z"), "2026-09-01T03:00:00Z");
-check("crosses year end", closesFor("2026-12-31T16:00:00Z"), "2027-01-01T03:00:00Z");
+check("a second before a post", closesFor("2026-09-02T14:59:59Z"), "2026-09-02T15:00:00Z");
+check("crosses month end", closesFor("2026-08-31T16:00:00Z"), "2026-09-01T15:00:00Z");
+check("crosses year end", closesFor("2026-12-31T23:30:00Z"), "2027-01-01T23:00:00Z");
 check(
   "a single daily hour is 24 hours apart",
-  iso(nextPostTime([15], Date.parse("2026-08-21T15:00:00.5Z"), FALLBACK)),
+  iso(nextPostTime(postingWeek(15, 23, []), Date.parse("2026-08-21T15:00:00.5Z"))),
   "2026-08-22T15:00:00Z"
-);
-check(
-  "no configured hours falls back to the fixed window",
-  iso(nextPostTime([], Date.parse("2026-08-21T06:32:00Z"), FALLBACK)),
-  "2026-08-21T18:32:00Z"
 );
 
 console.log("\npostSlotKey");
@@ -127,52 +131,73 @@ check(
   false
 );
 check(
-  "the same hour tomorrow is a new slot",
-  postSlotKey(Date.parse("2026-08-21T15:00:00Z")) ===
-    postSlotKey(Date.parse("2026-08-22T15:00:00Z")),
-  false
+  "five matchups posted together are one slot, not five",
+  new Set([1, 2, 3, 4, 5].map((i) => postSlotKey(Date.parse("2026-09-02T15:00:00.4Z") + i))).size,
+  1
 );
 
 // Replay the real cron loop — close, then post, once an hour — starting from
-// the exact state that skipped a cycle.
-console.log("\n30 days of hourly ticks from the state that broke");
+// the state that once skipped a cycle: a matchup forced up at an odd hour.
+// Everything closes with the next post, so the hours anything closes on must be
+// exactly the hours anything posts on: results and voting arrive together.
+console.log("\n30 days of hourly ticks");
 const TICKS = 30 * 24;
 const START = Date.parse("2026-08-21T07:00:00Z");
 
 const posts = [];
+const closes = [];
 const slots = new Set();
-let closesAt = nextPostTime(HOURS, Date.parse("2026-08-21T06:32:53Z"), FALLBACK);
+let closesAt = nextPostTime(WEEK, Date.parse("2026-08-21T06:32:53Z"));
 let open = true;
-let namedHoursInWindow = 0;
 
 for (let tick = 0; tick < TICKS; tick++) {
   const now = START + tick * HOUR;
-  if (HOURS.includes(new Date(now).getUTCHours())) namedHoursInWindow++;
 
-  if (open && closesAt <= now) open = false;
+  if (open && closesAt <= now) {
+    open = false;
+    closes.push(now);
+  }
 
-  if (!open && HOURS.includes(new Date(now).getUTCHours())) {
+  if (!open && isPostHour(WEEK, now)) {
     const slot = postSlotKey(now);
     if (!slots.has(slot)) {
       slots.add(slot);
       posts.push(now);
-      closesAt = nextPostTime(HOURS, now, FALLBACK);
+      closesAt = nextPostTime(WEEK, now);
       open = true;
     }
   }
 }
 
-const postedHours = [...new Set(posts.map((p) => new Date(p).getUTCHours()))].sort(
-  (a, b) => a - b
+const dayOf = (ms) => iso(ms).slice(0, 10);
+// 21 August 2026 is a Friday, so its post is at happy hour.
+check("the forced post's slot is handed back at the next post", iso(posts[0]), "2026-08-21T23:00:00Z");
+check(
+  "every post is on its day's hour",
+  posts.filter((p) => new Date(p).getUTCHours() !== WEEK[new Date(p).getUTCDay()]).map(iso),
+  []
 );
-const gaps = [...new Set(posts.slice(1).map((p, i) => (p - posts[i]) / HOUR))];
-
-check("the skipped 15:00 slot is recovered immediately", iso(posts[0]), "2026-08-21T15:00:00Z");
-check("every post lands on a named hour", postedHours, [3, 15]);
-check("every gap is exactly 12 hours", gaps, [12]);
-// The real assertion: a post for every named hour in the window, no more and
-// no fewer. Hard-coding a count just moves the arithmetic into the test.
-check("exactly one post per named hour, none skipped", posts.length, namedHoursInWindow);
+check("one post a day, none skipped", new Set(posts.map(dayOf)).size, posts.length);
+check(
+  "and every day from the first has one",
+  posts.length,
+  (Date.parse(dayOf(posts.at(-1))) - Date.parse(dayOf(posts[0]))) / DAY + 1
+);
+check(
+  "every close lands on a post, so results and voting arrive together",
+  closes.filter((c) => !posts.includes(c)).map(iso),
+  []
+);
+check(
+  "Thursday and Friday post at happy hour",
+  [...new Set(posts.filter((p) => [4, 5].includes(new Date(p).getUTCDay())).map((p) => new Date(p).getUTCHours()))],
+  [23]
+);
+check(
+  "every other day in the morning",
+  [...new Set(posts.filter((p) => ![4, 5].includes(new Date(p).getUTCDay())).map((p) => new Date(p).getUTCHours()))],
+  [15]
+);
 
 // ── the drink cadence ──────────────────────────────────────────────
 // Drinks post on a slot of their own, as often as there is drink to post. The
@@ -198,9 +223,9 @@ check("thirty-two drinks: two and two", drinkCadence(32, 5), on(2, 2));
 check("fifty-two drinks: seven a week", drinkCadence(52, 6), on(4, 3));
 check("and it stops there", drinkCadence(400, 9), on(4, 3));
 
-// Happy hour is Thursday to Saturday: drinks post Thu/Fri and close a day
-// later. No catalog size puts a drink post on Sunday (whose result would land
-// Monday) or on Monday itself.
+// Drinks post Thursday and Friday and close with the next day's post. No
+// catalog size puts a drink post on Sunday (whose result would land Monday) or
+// on Monday itself.
 const days = new Set();
 for (let count = 2; count <= 400; count++) {
   drinkCadence(count, 4).forEach((n, d) => n > 0 && days.add(d));
@@ -242,82 +267,50 @@ for (let count = 2; count <= 200; count++) {
 }
 check("one whole count per weekday", malformed, []);
 
-// The drink slot has an hour to itself. Sharing one with the food posts would
-// put a cocktail right beside the cooking matchup it was moved out of.
-check("23:00 is clear of the food hours", HOURS.includes(23), false);
 
-// ── the weekly slots, as actually configured ───────────────────────
-// Six weekly posts share one channel now, and every one of them is a pair of
-// numbers in wrangler.toml that somebody has to shift twice a year when the
-// clocks change. Two landing on the same day and hour is not an error anything
-// would report — both would simply go up in the same minute, and the second
-// would read as the first having posted twice.
-//
-// Only the fixed slots are here. The drink matchup computes its days from the
-// catalog, and the caption contest occupies the two days after the one it is
-// configured for, so neither can be checked against a constant.
-console.log("\nthe configured weekly slots");
+// ── the schedule, as actually configured ───────────────────────────
+// One post a day, and every slot names its days and nothing else. A slot with
+// an hour or a window of its own is how results used to arrive at a time of
+// their own, in a thread of their own. See posting.ts.
+console.log("\nthe configured schedule");
 
 const config = readFileSync("wrangler.toml", "utf-8");
 const setting = (name) =>
   config.match(new RegExp(`^${name} = "([^"]*)"`, "m"))?.[1] ?? "";
 
-const weekly = [
-  ["standings", "STANDINGS_WEEKDAY", "STANDINGS_HOUR_UTC"],
-  ["place round", "PLACE_WEEKDAY", "PLACE_HOUR_UTC"],
-  ["food round", "FOOD_ROUND_WEEKDAY", "FOOD_ROUND_HOUR_UTC"],
-  ["drink round", "DRINK_ROUND_WEEKDAY", "DRINK_ROUND_HOUR_UTC"],
-  ["caption contest", "CAPTION_WEEKDAY", "CAPTION_HOUR_UTC"],
-].map(([name, weekday, hour]) => ({
-  name,
-  days: parseWeekdays(setting(weekday)),
-  hour: Number(setting(hour)),
-}));
-
 check(
-  "every weekly slot has a day and an hour",
-  weekly.filter((slot) => slot.days.length === 0 || !Number.isInteger(slot.hour))
-    .map((slot) => slot.name),
+  "no slot has an hour or a window of its own",
+  [...config.matchAll(/^([A-Z_]+_(?:HOUR_UTC|WINDOW_HOURS|WRITING_HOURS|VOTING_HOURS)) =/gm)]
+    .map((m) => m[1])
+    .filter((name) => name !== "POST_HOUR_UTC" && name !== "HAPPY_HOUR_UTC"),
   []
 );
+check("the morning hour is set", parseHour(setting("POST_HOUR_UTC"), -1), MORNING);
+check("the happy hour is set", parseHour(setting("HAPPY_HOUR_UTC"), -1), HAPPY);
 
-const taken = new Map();
-const clashes = [];
-for (const slot of weekly) {
-  for (const day of slot.days) {
-    const key = `${day}@${slot.hour}`;
-    if (taken.has(key)) clashes.push(`${slot.name} and ${taken.get(key)} both on ${key}`);
-    taken.set(key, slot.name);
-  }
-}
-check("no two weekly slots share a day and an hour", clashes, []);
-
-// Two posts a day: every slot sits on the morning hour or the happy-hour one,
-// so whatever is due lands in one of the day's two threads. See digest.ts.
-const digestHours = [
-  ...parsePostHours(setting("POST_HOURS_UTC")),
-  Number(setting("DRINK_HOUR_UTC")),
+const weekly = [
+  ["standings", "STANDINGS_WEEKDAY"],
+  ["place round", "PLACE_WEEKDAY"],
+  ["food round", "FOOD_ROUND_WEEKDAY"],
+  ["drink round", "DRINK_ROUND_WEEKDAY"],
+  ["placement round", "PLACEMENT_WEEKDAY"],
+  ["caption contest", "CAPTION_WEEKDAY"],
 ];
 check(
-  "every weekly slot is on one of the two digest hours",
-  [
-    ...weekly,
-    { name: "placement round", hour: Number(setting("PLACEMENT_HOUR_UTC")) },
-    { name: "scrandle", hour: Number(setting("WEEKLY_HOUR_UTC")) },
-  ]
-    .filter((slot) => !digestHours.includes(slot.hour))
-    .map((slot) => slot.name),
+  "every weekly slot has a day",
+  weekly.filter(([, name]) => parseWeekdays(setting(name)).length === 0).map(([slot]) => slot),
   []
 );
-check("the two digest hours are two", new Set(digestHours).size, 2);
+check("the drink round makes Friday a happy-hour day", parseWeekdays(setting("DRINK_ROUND_WEEKDAY")), [5]);
 
-// Each digest hour has to fall in its own half of the local day, whether
-// daylight saving is on or not, or both would land in one thread.
+// The two hours have to fall in different halves of the local day, whether
+// daylight saving is on or not, or a happy-hour day's threads would be named
+// for the morning.
 const DIGEST_ZONE = setting("LOCAL_TIME_ZONE");
 for (const date of ["2026-07-01", "2026-12-01"]) {
   check(
-    `the digest hours split morning and evening on ${date}`,
-    digestHours
+    `the two hours split morning and evening on ${date}`,
+    [MORNING, HAPPY]
       .map((h) => digestSlot(Date.parse(`${date}T${String(h).padStart(2, "0")}:00:00Z`), DIGEST_ZONE).slot)
       .sort(),
     ["evening", "morning"]
@@ -338,24 +331,24 @@ check(
   "The standings."
 );
 check(
-  "a late evening post is still today's evening thread",
+  "a late evening post is still today's thread",
   digestSlot(Date.parse("2026-09-04T04:30:00Z"), "America/Denver"),
   { day: "2026-09-03", slot: "evening" }
 );
 check(
-  "a morning post is the morning thread",
+  "a morning post is today's thread",
   digestSlot(Date.parse("2026-11-30T15:00:00Z"), "America/Denver"),
   { day: "2026-11-30", slot: "morning" }
 );
 
 // ── the day a thread is named for ──────────────────────────────────
-// The 9am batch and its results each go into a thread named for the day, in
-// the channel's own zone. The scheduled slot is 15:00 UTC and the two agree;
+// The day's voting and results threads are named for the day, in the
+// channel's own zone. The morning post is 15:00 UTC and the two agree;
 // a forced post late in a Mountain evening is already tomorrow in UTC, and a
 // thread named for the wrong day would be the first thing anyone saw.
 console.log("\nthe day a thread is named for");
 const DENVER = "America/Denver";
-check("the 9am slot", dayLabel(Date.parse("2026-09-03T15:00:00Z"), DENVER), "Thu 3 Sep");
+check("the morning post", dayLabel(Date.parse("2026-09-03T15:00:00Z"), DENVER), "Thu 3 Sep");
 check(
   "a late evening post is still today locally",
   dayLabel(Date.parse("2026-09-04T04:30:00Z"), DENVER),
