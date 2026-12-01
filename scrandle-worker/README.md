@@ -20,8 +20,9 @@ results, five cooking matchups open for a full day, and whatever the weekday
 adds: places ranked on Monday, five of one kind of plate on Wednesday, the
 week's new cooking on Thursday, the caption contest across the weekend on
 everything left over, and the standings and the Scrandle on Sunday. At happy
-hour a second thread carries drinks, as often as there is drink to post, and
-five of one kind of drink on Friday. See **Two posts a day, at most**.
+hour on Thursday and Friday a second thread carries drinks, as many as there
+is drink to post, and five of one kind of drink on Friday; their results close
+out happy hour on Saturday. There is no happy hour Sunday to Wednesday. See **Two posts a day, at most**.
 
 The Wednesday and Friday fives are *themed*: five pastas, five steaks, five
 beers. Ranking five things asks a question a pair does not, and it only works
@@ -978,7 +979,7 @@ counted as a second vote.
 - **The 9am posts are cooking, and only cooking.** The everyday draw
   is fixed to `food`. `drink` and `place` are drawn on a slot of their
   own: a five-photo place ranking round on `PLACE_WEEKDAY` (Monday noon by
-  default), drink against drink on `DRINK_WEEKDAY` (happy hour, 5pm Mountain). Each overlaps whatever is open,
+  default), drink against drink on `DRINK_WEEKDAY` (Thursday and Friday happy hour, 5pm Mountain). Each overlaps whatever is open,
   gets a flat window instead of closing on a posting hour, and keeps its own
   slot key so posting one never consumes a food slot. Setting any of the
   `*_WEEKDAY` vars to `"-1"` turns that slot off.
@@ -1039,11 +1040,15 @@ counted as a second vote.
   the cadence aims at a constant **sweep** — the time it takes for every
   drink to have been on the board once. A matchup uses two, so a sweep is
   `ceil(count / 2)` posts, and a four-week sweep wants a quarter of that a
-  week: roughly one post a week per eight drinks, clamped between weekly and
-  daily. Eight drinks is Thursdays; sixteen adds Monday; fifty-two is every
-  day. Below two drinks, or two people with a drink, there is no schedule at
+  week: roughly one matchup a week per eight drinks, clamped between one and
+  seven. They are packed onto two happy hours rather than spread one a day:
+  eight drinks is one on Thursday, sixteen is one Thursday and one Friday,
+  fifty-two is four Thursday and three Friday. Every drink closes a day later,
+  so happy hour is Thursday to Saturday and never a Monday — spread out, it was
+  a daily thread for one card, and Monday carried Sunday's result too. Below two drinks, or two people with a drink, there is no schedule at
   all — a matchup never pits someone against himself, so no pair exists to
-  draw. An explicit comma-separated list overrides the whole thing.
+  draw. An explicit comma-separated list overrides the whole thing, one matchup
+  on each listed day.
 - **Places are ranked, not paired.** Five places go up on one card and each
   voter clicks them in the order they like them, best first. A pair asks the
   wrong question of places — two holiday snaps side by side is close to a coin

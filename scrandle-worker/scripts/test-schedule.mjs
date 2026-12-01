@@ -180,26 +180,39 @@ check("exactly one post per named hour, none skipped", posts.length, namedHoursI
 // most of what follows is that sweep, computed back out of the answer.
 console.log("\ndrinkCadence");
 
-check("nothing to draw from", drinkCadence(0, 0), []);
-check("one drink cannot make a pair", drinkCadence(1, 1), []);
+// Matchups per weekday, Sunday first; a zero is a day off.
+const OFF = [0, 0, 0, 0, 0, 0, 0];
+const on = (thu, fri) => [0, 0, 0, 0, thu, fri, 0];
+const total = (perDay) => perDay.reduce((a, b) => a + b, 0);
+check("nothing to draw from", drinkCadence(0, 0), OFF);
+check("one drink cannot make a pair", drinkCadence(1, 1), OFF);
 // A matchup never pits someone against himself, so a one-person cellar holds
 // no pair at all, however deep it goes.
-check("forty drinks, all one person's", drinkCadence(40, 1), []);
+check("forty drinks, all one person's", drinkCadence(40, 1), OFF);
 
-check("the smallest real pool posts weekly", drinkCadence(2, 2), [4]);
-check("eight drinks: one a week", drinkCadence(8, 3), [4]);
-check("sixteen drinks: two a week", drinkCadence(16, 4), [1, 4]);
-check("twenty-four drinks: three a week", drinkCadence(24, 5), [1, 3, 5]);
-check("thirty-two drinks: four a week", drinkCadence(32, 5), [0, 2, 4, 6]);
-check("fifty-two drinks: daily", drinkCadence(52, 6), [0, 1, 2, 3, 4, 5, 6]);
-check("and it stops at daily", drinkCadence(400, 9), [0, 1, 2, 3, 4, 5, 6]);
+check("the smallest real pool posts weekly", drinkCadence(2, 2), on(1, 0));
+check("eight drinks: Thursday only", drinkCadence(8, 3), on(1, 0));
+check("sixteen drinks: one Thursday, one Friday", drinkCadence(16, 4), on(1, 1));
+check("twenty-four drinks: Thursday takes the odd one", drinkCadence(24, 5), on(2, 1));
+check("thirty-two drinks: two and two", drinkCadence(32, 5), on(2, 2));
+check("fifty-two drinks: seven a week", drinkCadence(52, 6), on(4, 3));
+check("and it stops there", drinkCadence(400, 9), on(4, 3));
+
+// Happy hour is Thursday to Saturday: drinks post Thu/Fri and close a day
+// later. No catalog size puts a drink post on Sunday (whose result would land
+// Monday) or on Monday itself.
+const days = new Set();
+for (let count = 2; count <= 400; count++) {
+  drinkCadence(count, 4).forEach((n, d) => n > 0 && days.add(d));
+}
+check("only ever Thursday and Friday", [...days].sort(), [4, 5]);
 
 // Monotonic: a bigger catalog never posts less often than a smaller one.
-const cadences = [];
-for (let count = 2; count <= 200; count++) cadences.push(drinkCadence(count, 4).length);
+const perWeek = [];
+for (let count = 2; count <= 200; count++) perWeek.push(total(drinkCadence(count, 4)));
 check(
   "the cadence never goes backwards as the catalog grows",
-  cadences.every((n, i) => i === 0 || n >= cadences[i - 1]),
+  perWeek.every((n, i) => i === 0 || n >= perWeek[i - 1]),
   true
 );
 
@@ -207,10 +220,10 @@ check(
 // it — every drink on the board once, two to a matchup — lands between three
 // and five weeks. Only the ends fall outside, and both are the clamp doing its
 // job rather than the arithmetic: under eight drinks there is nothing to sweep
-// slowly enough, and past fifty-two the slot is already daily.
+// slowly enough, and past fifty-two the week is already at its ceiling of seven.
 const sweeps = [];
 for (let count = 8; count <= 52; count++) {
-  sweeps.push(Math.ceil(count / 2) / drinkCadence(count, 4).length);
+  sweeps.push(Math.ceil(count / 2) / total(drinkCadence(count, 4)));
 }
 check(
   "a sweep of the catalog stays near four weeks at every size",
@@ -218,22 +231,16 @@ check(
   true
 );
 
-// Every day handed back has to be a real weekday and appear once. parseWeekdays
-// drops anything else, so a bad list would not fail loudly — the slot would
-// quietly run at a cadence nobody chose.
-const drinkDays = [];
-const duplicated = [];
+// Seven entries, each a whole count. A short or fractional array would not fail
+// loudly — the slot would quietly run at a cadence nobody chose.
+const malformed = [];
 for (let count = 2; count <= 200; count++) {
-  const list = drinkCadence(count, 4);
-  drinkDays.push(...list);
-  if (new Set(list).size !== list.length) duplicated.push(count);
+  const perDay = drinkCadence(count, 4);
+  if (perDay.length !== 7 || !perDay.every((n) => Number.isInteger(n) && n >= 0)) {
+    malformed.push(count);
+  }
 }
-check(
-  "every day is a weekday in range",
-  drinkDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6),
-  true
-);
-check("no day is listed twice", duplicated, []);
+check("one whole count per weekday", malformed, []);
 
 // The drink slot has an hour to itself. Sharing one with the food posts would
 // put a cocktail right beside the cooking matchup it was moved out of.

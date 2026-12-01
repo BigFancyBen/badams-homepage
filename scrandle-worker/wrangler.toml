@@ -150,11 +150,13 @@ PLACEMENT_RECENT_DAYS = "14"
 # 23:00 UTC = 5pm Mountain *while MDT is in effect* — shift to 00 in
 # November, same as the hours above. Happy hour, and clear of every other slot.
 #
-# "auto" sets the days from the size of the drink catalog, aiming to put every
-# drink on the board about once a month — roughly one post a week per eight
-# drinks, from weekly at the bottom to daily at the top. See drinkCadence in
-# schedule.ts. A comma-separated list overrides it (0 = Sunday); -1 turns the
-# slot off entirely.
+# "auto" sizes the week from the drink catalog, aiming to put every drink on
+# the board about once a month — roughly one matchup a week per eight drinks,
+# between one and seven — and packs them onto Thursday and Friday happy hours,
+# Thursday taking the odd one. Results land a day later, so happy hour runs
+# Thursday to Saturday and never on a Monday. See drinkCadence in schedule.ts.
+# A comma-separated list overrides it with one matchup on each listed day
+# (0 = Sunday); -1 turns the slot off entirely.
 DRINK_WEEKDAY = "auto"
 DRINK_HOUR_UTC = "23"
 # A full day, so it closes on the happy-hour tick and its result lands in that
