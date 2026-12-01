@@ -311,6 +311,8 @@ interface BonusSchedule {
   /** Minute of the hour it fires on. The cron only ticks on :00. */
   minute: number;
   windowHours: number;
+  /** How many matchups the slot puts up together. */
+  perSlot: number;
   /** State key for the once-per-slot guard. Each bonus keeps its own. */
   slotState: string;
   /** The line above the two jump links, saying which bonus this is. */
@@ -360,19 +362,48 @@ async function postBonusMatchupIfDue(
     liveDishIds.push(live.dish_a_id, live.dish_b_id);
   }
 
-  const pair = await pickPair(env, {
-    exclude: liveDishIds,
-    categories: [schedule.category],
-  });
-  // Fewer than two in the catalog, both already live, or — since a matchup
-  // never pits one person against himself — only one person's photographs.
-  if (!pair) return false;
+  // Several to a slot since drinks were packed onto Thursday and Friday. The
+  // same partial-batch rules as the everyday five: the list of live photographs
+  // grows as the batch is drawn, a failure stops the batch, and whatever went up
+  // stays up and spends the slot.
+  const closesAt = now + schedule.windowHours * HOUR;
+  let posted = 0;
+  let failure: unknown = null;
 
-  await createAndPost(env, pair, now, now + schedule.windowHours * HOUR, {
-    preamble: schedule.preamble,
-    bonus: true,
-    topic: schedule.topic,
-  });
+  for (let i = 0; i < Math.max(1, schedule.perSlot); i++) {
+    const pair = await pickPair(env, {
+      exclude: liveDishIds,
+      categories: [schedule.category],
+    });
+    // Fewer than two in the catalog, both already live, or — since a matchup
+    // never pits one person against himself — only one person's photographs.
+    if (!pair) break;
+
+    try {
+      await createAndPost(env, pair, now, closesAt, {
+        preamble: schedule.preamble,
+        bonus: true,
+        topic: schedule.topic,
+      });
+    } catch (error) {
+      failure = error;
+      break;
+    }
+
+    liveDishIds.push(pair.a.id, pair.b.id);
+    posted++;
+  }
+
+  if (posted > 0 && failure) {
+    await logToDiscord(
+      env,
+      `Posted ${posted} of ${schedule.perSlot} ${schedule.category} matchups; the rest failed: ${String(failure)}`
+    );
+  }
+  if (posted === 0) {
+    if (failure) throw failure;
+    return false;
+  }
 
   await setState(env, schedule.slotState, postSlotKey(now));
 
@@ -401,10 +432,14 @@ export async function postDrinkMatchupIfDue(
   if (!force && new Date(now).getUTCHours() !== hourUtc) return false;
 
   const configured = (env.DRINK_WEEKDAY ?? "auto").trim();
+  // An explicit list is one matchup per listed day, as it always was.
   let weekdays: number[];
+  let perSlot = 1;
   if (configured === "" || configured === "auto") {
     const pool = await drinkPool(env);
-    weekdays = drinkCadence(pool.count, pool.posters);
+    const perDay = drinkCadence(pool.count, pool.posters);
+    weekdays = perDay.flatMap((n, day) => (n > 0 ? [day] : []));
+    perSlot = perDay[new Date(now).getUTCDay()] || 1;
   } else {
     weekdays = parseWeekdays(configured);
   }
@@ -418,6 +453,7 @@ export async function postDrinkMatchupIfDue(
       hourUtc,
       minute: 0,
       windowHours: Number(env.DRINK_WINDOW_HOURS || "24"),
+      perSlot,
       slotState: "last_drink_slot",
       preamble: "Drink vs drink.",
       topic: TOPICS.drinkMatchup,

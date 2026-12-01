@@ -173,42 +173,54 @@ export function dayLabel(now: number, timeZone: string): string {
  * come round often enough to be boring, and short enough that somebody's
  * negroni from last month is still a live argument.
  *
- * Clamped to at most daily, which is where the ladder tops out however deep
- * the catalog gets, and to at least weekly, so a small pool still runs.
+ * Clamped to at most seven a week, which is where the ladder tops out however
+ * deep the catalog gets, and to at least one, so a small pool still runs.
+ *
+ * The week's matchups are packed onto as few happy hours as possible rather
+ * than spread one a day. They used to be spread — two a week was Monday and
+ * Thursday, five was every weekday — and a drink a day at 5pm made happy hour
+ * a daily thread for one card, with Monday's carrying Sunday's result as well.
+ * Now one a week is Thursday, and anything more is split between Thursday and
+ * Friday. Every drink closes a day later, so happy hour runs Thursday to
+ * Saturday and never touches the start of the week.
+ *
+ * Returned as matchups per weekday, indexed 0 = Sunday; a zero is a day off.
  *
  * `posters` is the number of distinct people with a drink in the catalog. Below
  * two there is no schedule at all: a matchup never pits someone against
  * himself, so the draw could not produce a pair however often it was asked.
  */
 export function drinkCadence(count: number, posters: number): number[] {
-  if (count < 2 || posters < 2) return [];
+  const perDay = [0, 0, 0, 0, 0, 0, 0];
+  if (count < 2 || posters < 2) return perDay;
 
   // Posts, not drinks. Dividing the count straight through is off by the
   // rounding at small sizes — eleven drinks is six matchups, and eleven halved
   // and rounded says one a week, which sweeps in six weeks rather than four.
   const sweep = Math.ceil(count / DRINKS_PER_MATCHUP);
-  const perWeek = Math.min(7, Math.max(1, Math.round(sweep / SWEEP_WEEKS)));
-  return DRINK_DAYS[perWeek];
+  const perWeek = Math.min(
+    MAX_DRINKS_PER_WEEK,
+    Math.max(1, Math.round(sweep / SWEEP_WEEKS))
+  );
+  // Thursday takes the odd one, so the week's total is exactly what the sweep
+  // asked for and Friday — which also carries the drink five — stays lighter.
+  perDay[THURSDAY] = Math.ceil(perWeek / 2);
+  perDay[FRIDAY] = Math.floor(perWeek / 2);
+  return perDay;
 }
 
 const DRINKS_PER_MATCHUP = 2;
 /** The sweep the cadence aims at: every drink on the board once a month. */
 const SWEEP_WEEKS = 4;
-
+/** The ceiling the ladder stops at: what a drink a day used to be. */
+const MAX_DRINKS_PER_WEEK = 7;
 /**
- * Which days each cadence uses, spread as evenly as seven allows. The single
- * day is Thursday: late enough in the week to be its own thing, and clear of
- * the Monday place round.
+ * The happy hours drinks post on. Thursday alone when there is one a week;
+ * Friday joins it beside the drink five. Results land a day later, so neither
+ * day's drinks reach into Sunday or Monday.
  */
-const DRINK_DAYS: Record<number, number[]> = {
-  1: [4],
-  2: [1, 4],
-  3: [1, 3, 5],
-  4: [0, 2, 4, 6],
-  5: [1, 2, 3, 4, 5],
-  6: [1, 2, 3, 4, 5, 6],
-  7: [0, 1, 2, 3, 4, 5, 6],
-};
+const THURSDAY = 4;
+const FRIDAY = 5;
 
 /**
  * Which of the day's two threads a moment belongs to — see digest.ts. Pure,
