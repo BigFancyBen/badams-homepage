@@ -114,9 +114,9 @@ empty even over REST. Invite it with View Channel, Read Message History, Send
 Messages, Embed Links, Attach Files, Create Public Threads, Send Messages in
 Threads and Manage Threads. Attach Files is for the cards, which go up as
 uploads — without it every post that carries one is refused outright. The
-thread permissions are because everything goes into one of
-two daily threads rather than onto the channel floor — see **Two posts a day,
-at most** below. Manage Threads is only for taking down a thread that opened
+thread permissions are because everything goes into a voting
+thread or a results thread rather than onto the channel floor — see **Two
+posting times a day** below. Manage Threads is only for taking down a thread that opened
 for a post that then failed.
 
 After the first deploy:
@@ -868,34 +868,35 @@ counted as a second vote.
   nobody voted in is the one exception — it is edited in place and gets no
   post, since there is nothing to reveal and a new message to say so would be
   the loudest thing the bot did all day.
-- **Two posting times a day: results in a thread, voting on the floor.**
-  What just closed goes into a results thread hung off one channel message:
-  "Results — Mon 30 Nov" (yesterday's matchup and round results, the caption
-  contest result, the standings), and "Happy hour results" for drinks. The
-  channel message is rewritten each time something lands, so it always lists
-  what is inside: "5 results and the standings." What is open to vote on goes
-  on the channel floor, where the photographs show without opening a thread:
-  one "Vote" banner message, then the day's five matchups
-  and whatever weekly thing is due — the place, food or placement round, the
-  caption contest — posted back to back as one block. The Scrandle goes on the
-  floor too, with a thread of its own for scores. The banners ("Vote" in
-  blue, "Results" in green, with the half-day and the date) are rendered by
-  `app/api/scrandle/banner` like any other card; the results one rides on the
-  message the results thread hangs off. A banner that does not render becomes
-  a `## 🗳️ Vote — Mon 30 Nov` text heading, or plain text on the results
-  starter, and the block goes up regardless. Wherever a post lands, the
-  first one of each topic starts with a `###` heading ("🍳 Today's cooking",
-  "🏅 Place round", "✍️ Caption contest") so the change of topic stands out; it
-  is part of that post rather than a post of its own, which would cost a
-  subrequest per topic. Results and voting were one thread until migration
-  0015, which buried the cards behind a click. Every slot in `wrangler.toml`
-  sits on one of two hours, and every round's window is a whole day so its
-  result lands on the same hour. Which half-day is decided by the local clock
-  (`LOCAL_TIME_ZONE`) — before 1pm is morning, after is happy hour — so a
-  retry or a hand-driven admin post still lands in that half of the day. The
-  `digests` table (migrations 0014 and 0015) is how the second result finds
-  the thread the first one opened, and remembers the newest post's topic for
-  the headings; a results thread is opened by its first post and taken down
+- **Two posting times a day: a voting thread and a results thread.**
+  Each half-day puts at most two messages on the channel, each with a thread
+  off it. "Vote — Mon 30 Nov" holds what is open to vote on: the day's five
+  matchups and whatever weekly thing is due — the place, food or placement
+  round, the caption contest. "Results — Mon 30 Nov" holds what just closed:
+  yesterday's matchup and round results, the caption contest result, the
+  standings. Happy hour gets "Happy hour vote" and "Happy hour results" for
+  drinks. Each channel message is rewritten when its thread grows, so it
+  always lists what is inside: "5 matchups and the place round.", "5 results
+  and the standings." The Scrandle is the one other channel post, with a
+  thread of its own for scores. The banners ("Vote" in blue, "Results" in
+  green, with the half-day and the date) are rendered by
+  `app/api/scrandle/banner` like any other card and ride on the message the
+  thread hangs off; one that does not render leaves the text headline alone.
+  Inside a thread, the first post of each topic starts with a `###` heading
+  ("🍳 Today's cooking", "🏅 Place round", "✍️ Caption contest") so the change
+  of topic stands out; it is part of that post rather than a post of its own,
+  which would cost a subrequest per topic. Results and voting were one thread
+  until migration 0015, which made a scroll nobody could find their way
+  around; then voting went on the channel floor, which was a dozen channel
+  posts a morning. Every slot in `wrangler.toml` sits on one of two hours,
+  and every round's window is a whole day so its result lands on the same
+  hour. Which half-day is decided by the local clock (`LOCAL_TIME_ZONE`) —
+  before 1pm is morning, after is happy hour — so a retry or a hand-driven
+  admin post still lands in that half of the day. The `digests` table
+  (migrations 0014 and 0015, keyed by day, half-day and kind) is how the
+  second post finds the thread the first one opened, and remembers the newest
+  post's topic for the headings; a thread is opened by its first post and
+  taken down
   if that post fails. See `src/digest.ts`.
   Every row records the thread each of its messages went into (`thread_id` and
   `result_thread_id` on matchups and rounds, migrations 0012 and 0014; three of

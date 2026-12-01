@@ -174,8 +174,8 @@ export async function postWeeklyIfDue(
 
   await putJson(env, WEEKLY_CURRENT_KEY, body);
 
-  // On the channel floor with the rest of what opens, under a thread of its
-  // own so the scores collect there rather than scattering down the channel.
+  // On the channel floor, under a thread of its own so the scores collect
+  // there rather than scattering down the channel.
   await openThread(
     env,
     {
