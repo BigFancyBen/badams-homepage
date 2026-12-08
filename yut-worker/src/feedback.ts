@@ -50,7 +50,9 @@ export function gamePaused(env: Env): boolean {
 export function parseWeekdays(raw: string | undefined): number[] {
   return (raw ?? "")
     .split(",")
-    .map((part) => Number(part.trim()))
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
+    .map(Number)
     .filter((day) => Number.isInteger(day) && day >= 0 && day <= 6);
 }
 

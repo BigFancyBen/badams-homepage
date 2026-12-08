@@ -45,10 +45,11 @@ TOWN_TICK_ENABLED = "0"
 # command or button answers that the game is paused. Progress is untouched;
 # set it back to "0" to resume from that day.
 GAME_PAUSED = "1"
-# While paused, the channel asks for Oathkeep playtest feedback and opens a
-# thread of questions: Mon, Wed, Fri at 17:00 UTC = 11am MDT, 10am MST after
-# the November shift unless this hour moves with the others.
-FEEDBACK_WEEKDAYS = "1,3,5"
+# While paused, the channel can ask for Oathkeep playtest feedback and open a
+# thread of questions on these weekdays (0 = Sunday) at FEEDBACK_HOUR_UTC.
+# Empty = no posts: the Oathkeep server was torn down in December 2026, so the
+# bot stays silent. Was "1,3,5" (Mon, Wed, Fri).
+FEEDBACK_WEEKDAYS = ""
 FEEDBACK_HOUR_UTC = "17"
 
 # Keep invocation logs (duration, outcome, console output) in the dashboard,
