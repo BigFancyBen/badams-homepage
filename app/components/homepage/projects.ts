@@ -1,5 +1,6 @@
 import type { Shot } from "./Gallery";
 import type { DiscordMessage } from "./DiscordFeed";
+import type { Feature, ProjectLink } from "./Project";
 
 /** The screenshots and copy behind the homepage's project sections. */
 
@@ -660,6 +661,8 @@ export const MFRS_LINKS = {
 
 export const TESTQ_LINK = { label: "Source on GitHub", href: TESTQ.repoUrl };
 
+export const HOBBIT_HOUSE_LINK = { label: "Source on GitHub", href: HOBBIT_HOUSE.href };
+
 export const SCRANDLE = {
   title: "Scrandle",
   href: "/scrandle/play",
@@ -811,18 +814,44 @@ export const SMALL_PROJECTS: SmallProject[] = [
   },
 ];
 
-/** This site's other form: the Godot museum at /museum. */
-export const MUSEUM = {
-  title: "The museum",
-  tagline: "This site as a building you can walk through.",
-  description:
-    "One long Godot hall with every project hung on the gallery wall and a festival stage at the far end, its lights cued to five original house tracks. It runs in the browser on WebGL 2.",
-  href: "/museum",
-  tags: ["Godot 4", "GDScript", "WebAssembly", "Cloudflare R2"],
-  image: {
-    src: "/museum/poster-landscape.webp",
-    alt: "A dark stage under an arch of red lights, a DJ in front of an LED wall and a mirror ball, and a neon sign reading benadams.dev",
-    width: 1920,
-    height: 1080,
-  },
+/**
+ * The homepage's project sections, top to bottom: the page's index is built from it, and the museum
+ * hangs its exhibits in the same order (museum-lite/exhibits.ts).
+ */
+export const PROJECT_ORDER = ["mfrs", "prognosticator", "warehouse", "testq", "scrandle", "scranbot", "yut-hut", "hobbit-house", "more", "oathkeep"] as const;
+
+export type SectionId = (typeof PROJECT_ORDER)[number];
+
+/** What a project section says in words: its heading, and the text under its pictures. */
+export interface SectionCopy {
+  title: string;
+  /** Where the project stands, when that is worth saying: "In development". */
+  status?: string;
+  /** One sentence: what it is. */
+  lede: string;
+  description?: string;
+  features?: readonly Feature[];
+  tags?: readonly string[];
+  links?: readonly ProjectLink[];
+}
+
+/** The heading over the smaller projects (SMALL_PROJECTS), which have a card each and no section. */
+export const SMALL_PROJECTS_TITLE = "Smaller projects";
+
+/**
+ * Every project section's words, by section id. This is the one place they are chosen: the homepage
+ * renders each section from its entry (app/page.tsx), and the museum's details panel is built from
+ * the same entry (museum/projectDetails.ts). A field left out here is on neither.
+ */
+export const SECTION_COPY: Record<Exclude<SectionId, "more">, SectionCopy> = {
+  mfrs: { title: MFRS.title, status: MFRS.kicker, lede: MFRS.tagline, description: MFRS.description, tags: MFRS.tags, links: [MFRS_LINKS.river] },
+  prognosticator: { title: PROGNOSTICATOR_CARD.title, lede: SUMMARIES.prognosticator, tags: PROGNOSTICATOR_CARD.tags },
+  /* The scenes keep the id the museum's exhibit links to: /#warehouse. */
+  warehouse: { title: VISUALIZER_SCENES.title, lede: VISUALIZER_SCENES.description },
+  testq: { title: TESTQ.title, lede: TESTQ.tagline, description: TESTQ.description, features: TESTQ.features, tags: TESTQ.tags, links: [TESTQ_LINK] },
+  scrandle: { title: SCRANDLE.title, lede: SUMMARIES.scrandle, tags: SCRANDLE.tags, links: SCRANDLE.links },
+  scranbot: { title: SCRANBOT.title, lede: SUMMARIES.scranbot, tags: SCRANBOT.tags },
+  "yut-hut": { title: YUT_HUT.title, lede: SUMMARIES.yutHut, features: YUT_HUT.features, tags: YUT_HUT.tags, links: [YUT_HUT.rulesLink] },
+  "hobbit-house": { title: HOBBIT_HOUSE.title, lede: SUMMARIES.hobbitHouse, tags: HOBBIT_HOUSE.tags, links: [HOBBIT_HOUSE_LINK] },
+  oathkeep: { title: OATHKEEP.title, status: OATHKEEP.kicker, lede: OATHKEEP.tagline, description: OATHKEEP.description, features: OATHKEEP.features, tags: OATHKEEP.tags },
 };

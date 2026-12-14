@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Museum } from "../components/museum/Museum";
+import { sizedExhibits } from "../components/museum-lite/exhibitSizes";
+import { MuseumLite } from "../components/museum-lite/MuseumLite";
 
-/* The game is a page of its own: the homepage only links here. Not for search results (the
-   catalogue on the homepage is the same work as plain HTML). */
+/* The museum as a page of its own, full screen: the same scene the homepage runs under its hero
+   (MuseumLite). Not for search results (the homepage is the same work as plain HTML). */
 export const metadata: Metadata = {
   title: "Game version",
   description: "A walkable 3D museum of Ben Adams's projects, lit to an original track.",
@@ -18,7 +19,7 @@ export default function MuseumPage() {
   return (
     <main className="bg-[#06070a]">
       <h1 className="sr-only">Ben Adams: game version</h1>
-      <Museum />
+      <MuseumLite exhibits={sizedExhibits()} />
     </main>
   );
 }

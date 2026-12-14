@@ -3,13 +3,24 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const FRAMES = process.env.MUSEUM_FRAMES_DIR ?? 'test-results/frames';
-/* What the poster says when the game version cannot start (no WebGL2, engine missing, download failed). */
+/* What the poster says when the museum cannot start (no WebGL2, or the scene failed to build). */
 const CLOSED = /couldn't start on this device/;
+/* The page with no scene built: its controls, ready at once (see enterStub). */
+const QUIET = '/museum?scene=off';
 
-/* None of these wait for the engine: it may be absent (404) or still booting. */
+/** A browser with no WebGL2. */
+const noWebGL2 = (page: Page) =>
+  page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      if (type === 'webgl2') return null;
+      return (orig as any).call(this, type, ...rest);
+    } as typeof orig;
+  });
+
 test.describe('museum page', () => {
   test('is the full-screen game, with one h1 and no catalogue', async ({ page }) => {
-    await page.goto('/museum');
+    await page.goto(QUIET);
     await expect(page.locator('section#museum')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ben Adams: game version');
@@ -24,7 +35,7 @@ test.describe('museum page', () => {
   });
 
   test('the page carries no overlay copy: no tagline, hints, counter, catalogue heading or resume link', async ({ page }) => {
-    await page.goto('/museum');
+    await page.goto(QUIET);
     const body = page.locator('body');
     await expect(body).not.toContainText('Games, light shows and tools');
     await expect(body).not.toContainText(/Tap an exhibit|drag to look|WASD or arrow|Left thumb/);
@@ -34,21 +45,10 @@ test.describe('museum page', () => {
   });
 
   test('music starts muted and the button says so', async ({ page }) => {
-    await page.goto('/museum');
+    await page.goto(QUIET);
     const mute = page.getByRole('button', { name: 'Play music' });
     await expect(mute).toBeVisible();
     await expect(mute).toHaveAttribute('aria-pressed', 'false');
-  });
-
-  test('the engine download starts on arrival, with no click', async ({ page }) => {
-    const requested: string[] = [];
-    page.on('request', (r) => {
-      if (/\/museum\/[0-9a-f]+\/museum\./.test(r.url())) requested.push(r.url());
-    });
-    await page.route('**/museum/*/museum.*', (route) => route.fulfill({ status: 404, body: 'nope' }));
-    await page.goto('/museum');
-    await expect.poll(() => requested.length, { timeout: 10_000 }).toBeGreaterThan(0);
-    await expect(page.getByRole('button', { name: 'Game version' })).toHaveCount(0);
   });
 
   test('the song bytes are fetched on arrival, but nothing plays', async ({ page }) => {
@@ -56,26 +56,13 @@ test.describe('museum page', () => {
     page.on('request', (r) => {
       if (/\/songs\/[\w-]+\.mp3/.test(r.url())) songs.push(r.url());
     });
-    await page.route('**/museum/*/museum.*', (route) => route.fulfill({ status: 404, body: 'nope' }));
-    await page.goto('/museum');
+    await page.goto(QUIET);
     await expect.poll(() => songs.length, { timeout: 15_000 }).toBeGreaterThan(0);
     await expect(page.getByRole('button', { name: 'Play music' })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('a failed engine download is tried again, not given up on', async ({ page }) => {
-    let wasmRequests = 0;
-    await page.route('**/museum/*/museum.wasm*', async (route) => {
-      wasmRequests += 1;
-      if (wasmRequests === 1) return route.abort('connectionreset');
-      return route.fulfill({ path: join(process.cwd(), 'public', 'museum', 'engine', 'museum.wasm'), contentType: 'application/wasm' });
-    });
-    await page.goto('/museum');
-    await expect.poll(() => wasmRequests, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
-    await expect(page.getByText(CLOSED)).toBeHidden();
-  });
-
-  test('with the engine missing the closed sign shows, with a way back', async ({ page }) => {
-    await page.route('**/museum/*/museum.*', (route) => route.fulfill({ status: 404, body: 'nope' }));
+  test('without WebGL2 the closed sign shows, with a way back', async ({ page }) => {
+    await noWebGL2(page);
     await page.goto('/museum');
     await expect(page.getByText(CLOSED)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Back to the homepage' })).toHaveAttribute('href', '/');
@@ -88,16 +75,17 @@ test.describe('museum on phones', () => {
   });
 
   test('has no horizontal overflow and blocks swipe-back', async ({ page }) => {
-    await page.goto('/museum');
+    await page.goto(QUIET);
     await expect(page.locator('section#museum')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
-    await expect(page.locator('canvas')).toHaveCSS('touch-action', 'pan-y');
+    /* Up and running, swipes are the museum's. */
+    await expect(page.locator('canvas')).toHaveCSS('touch-action', 'none');
     await expect(page.locator('html')).toHaveCSS('overscroll-behavior-x', 'none');
   });
 
   test('the mute button is at least 44px', async ({ page }) => {
-    await page.goto('/museum');
+    await page.goto(QUIET);
     const targets = [
       page.getByRole('button', { name: 'Play music' }),
     ];
@@ -109,53 +97,83 @@ test.describe('museum on phones', () => {
   });
 
   test('without WebGL2 the closed sign shows', async ({ page }) => {
-    await page.addInitScript(() => {
-      const orig = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-        if (type === 'webgl2') return null;
-        return (orig as any).call(this, type, ...rest);
-      } as typeof orig;
-    });
+    await noWebGL2(page);
     await page.goto('/museum');
     await expect(page.getByText(CLOSED)).toBeVisible();
   });
+});
 
-  test('loading shows progress, with no Cancel link', async ({ page }) => {
-    await page.route('**/museum/*/museum.js*', async (route) => {
-      await new Promise((r) => setTimeout(r, 4000));
-      await route.continue();
+/* The real scene. Software WebGL draws a few frames a second, so every wait here is long. */
+const SLOW = 90_000;
+
+/** The camera as the scene reports it on the bridge ~5 times a second: x, y, z, yaw. */
+async function camera(page: Page): Promise<{ x: number; y: number; z: number; yaw: number } | null> {
+  const raw = await page.evaluate(() => window.museumBridge?.debugPos ?? '');
+  if (!raw) return null;
+  const [x, y, z, yaw] = raw.split(',').map(Number);
+  return { x, y, z, yaw };
+}
+
+async function open(page: Page): Promise<void> {
+  await page.goto('/museum');
+  /* the dev server's own badge sits over the controls on a phone */
+  await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+  await expect(page.getByRole('button', { name: 'Browse projects' })).toBeVisible({ timeout: SLOW });
+}
+
+test.describe('museum scene', () => {
+  test.describe.configure({ timeout: 180_000 });
+
+  test('starts at the stage, with no game engine to download', async ({ page }) => {
+    const engine: string[] = [];
+    page.on('request', (r) => {
+      if (/\/museum\/[0-9a-f]+\/museum\.|\.wasm|\.pck/.test(r.url())) engine.push(r.url());
     });
-    await page.goto('/museum');
-    await expect(page.getByText(/Downloading, about \d+ MB/)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Cancel' })).toHaveCount(0);
+    await open(page);
+    const cam = (await camera(page))!;
+    expect(cam.x).toBeCloseTo(0, 1);
+    expect(cam.yaw).toBeCloseTo(0, 0);
+    expect(cam.z).toBeLessThan(-90);
+    expect(engine).toEqual([]);
   });
 
-  test('boots the engine, caps the render size, and recovers from a lost GL context', async ({ page }, info) => {
-    test.setTimeout(540_000);
-    /* The dev server drops the 39 MB wasm mid-stream; serve the engine straight from disk. */
-    await page.route('**/museum/*/museum.*', async (route) => {
-      const name = new URL(route.request().url()).pathname.split('/').pop()!;
-      await route.fulfill({
-        path: join(process.cwd(), 'public', 'museum', 'engine', name),
-        contentType: name.endsWith('.wasm') ? 'application/wasm' : undefined,
-      });
-    });
-    await page.goto('/museum');
-    const closed = page.getByText(CLOSED);
-    await expect(page.locator('canvas').or(closed)).toHaveCSS('opacity', '1', { timeout: 480_000 });
-    test.skip(await closed.isVisible(), 'engine did not boot headless here (no WebGL2 or no engine export)');
+  test('Browse projects turns to the first exhibit and names it', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Browse projects' }).click();
+    await expect.poll(async () => (await camera(page))?.yaw, { timeout: SLOW }).toBeCloseTo(-90, 0);
+    await expect(page.getByText('Middle Fork Rafting Simulator').first()).toBeVisible({ timeout: SLOW });
+  });
 
+  test('the next and previous buttons move along the wall', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Browse projects' }).click();
+    await expect.poll(async () => (await camera(page))?.yaw, { timeout: SLOW }).toBeCloseTo(-90, 0);
+    const first = (await camera(page))!;
+    await page.getByRole('button', { name: 'Next exhibit' }).click();
+    await expect.poll(async () => (await camera(page))!.z, { timeout: SLOW }).toBeGreaterThan(first.z + 3);
+    const second = (await camera(page))!;
+    await page.getByRole('button', { name: 'Previous exhibit' }).click();
+    await expect.poll(async () => (await camera(page))!.z, { timeout: SLOW }).toBeLessThan(second.z - 3);
+  });
+
+  test('free roam walks forward and stops at the stage', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'keys');
+    await open(page);
+    await page.getByRole('button', { name: 'Free roam' }).click();
+    const start = (await camera(page))!;
+    await page.locator('#museum-canvas').click();
+    await page.keyboard.down('KeyW');
+    await expect.poll(async () => (await camera(page))!.z, { timeout: SLOW }).toBeLessThan(start.z - 1);
+    /* the deck blocks the way: the walk never reaches it */
+    await page.waitForTimeout(4000);
+    await page.keyboard.up('KeyW');
+    expect((await camera(page))!.z).toBeGreaterThan(-104);
+  });
+
+  test('a lost GL context asks for a reload', async ({ page }, info) => {
+    await open(page);
     mkdirSync(FRAMES, { recursive: true });
-    await page.waitForTimeout(1500);
     await page.screenshot({ path: join(FRAMES, `${info.project.name}-ready.png`) });
-
-    const px = await page.evaluate(() => {
-      const c = document.querySelector('canvas')!;
-      return { w: c.width, h: c.height, cssW: c.clientWidth, cssH: c.clientHeight };
-    });
-    /* The backing store may be up to 2x CSS size; the scene inside is scaled to ~1.4M px. */
-    expect(px.cssW).toBeGreaterThan(300);
-
     await page.evaluate(() => {
       const gl = document.querySelector('canvas')!.getContext('webgl2') as WebGL2RenderingContext;
       gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -165,232 +183,32 @@ test.describe('museum on phones', () => {
   });
 });
 
-/* Godot publishes "x,y,z,yaw,mode" on the bridge ~5 times a second (mode 1 auto-walk, 2 holds and free walk). */
-async function readPos(page: Page) {
-  const raw = await page.evaluate(() => window.museumBridge?.debugPos ?? '');
-  if (!raw) return null;
-  const [x, y, z, yaw, mode] = raw.split(',').map(Number);
-  return { x, y, z, yaw, mode };
-}
-
-async function readGlance(page: Page) {
-  const raw = await page.evaluate(() => (window.museumBridge as unknown as { debugGlance?: string }).debugGlance ?? '');
-  return raw.split(',').map(Number);
-}
-
-test.describe('museum walk', () => {
-  test('opens on the stage hold, scrolls to exhibit 1 and back; in free roam W walks, the stick walks on phones', async ({ page }, info) => {
-    test.setTimeout(540_000);
-    await page.route('**/museum/*/museum.*', async (route) => {
-      const name = new URL(route.request().url()).pathname.split('/').pop()!;
-      await route.fulfill({
-        path: join(process.cwd(), 'public', 'museum', 'engine', name),
-        contentType: name.endsWith('.wasm') ? 'application/wasm' : undefined,
-      });
-    });
-    await page.goto('/museum');
-    const closed = page.getByText(CLOSED);
-    await expect(page.locator('canvas').or(closed)).toHaveCSS('opacity', '1', { timeout: 480_000 });
-    test.skip(await closed.isVisible(), 'engine did not boot headless here (no WebGL2 or no engine export)');
-    mkdirSync(FRAMES, { recursive: true });
-    const phone = info.project.name !== 'chromium';
-
-    /* There is no opening move: the camera is on the stage hold and the visitor has control (mode 2) at once. */
-    await expect.poll(async () => (await readPos(page))?.mode, { timeout: 30_000 }).toBe(2);
-    const start = (await readPos(page))!;
-    expect(start.y).toBeCloseTo(1.65, 1);
-
-    /* Scrolling is the default: one wheel notch (a swipe up on phones) carries on to exhibit 1, the
-       other way comes back. Exhibit 1 is on the gallery wall: the camera turns to face it (+x, yaw -90). */
-    const cdp = phone ? await page.context().newCDPSession(page) : null;
-    const scroll = async (dir: 1 | -1) => {
-      if (!cdp) {
-        const b = (await page.locator('canvas').boundingBox())!;
-        await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.4);
-        await page.mouse.wheel(0, 120 * dir);
-        return;
-      }
-      const vp = page.viewportSize()!;
-      const x = Math.round(vp.width / 2);
-      const y0 = Math.round(vp.height * 0.5);
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y0, id: 5 }] });
-      for (let i = 1; i <= 8; i++) {
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y0 - dir * i * 20, id: 5 }] });
-        await page.waitForTimeout(16);
-      }
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    };
-    await scroll(1);
-    await expect.poll(async () => (await readPos(page))!.yaw, { timeout: 60_000 }).toBeLessThan(-80);
-    await expect.poll(async () => (await readPos(page))!.mode, { timeout: 60_000 }).toBe(2);
-    /* The next exhibit is further along the same wall: the camera slides toward the entrance, no turn. */
-    const first = (await readPos(page))!;
-    await scroll(1);
-    await expect.poll(async () => (await readPos(page))!.z - first.z, { timeout: 60_000 }).toBeGreaterThan(2);
-    await expect.poll(async () => (await readPos(page))!.mode, { timeout: 60_000 }).toBe(2);
-    expect(Math.abs((await readPos(page))!.yaw - first.yaw)).toBeLessThan(2);
-    await scroll(-1);
-    await expect.poll(async () => Math.abs((await readPos(page))!.z - first.z), { timeout: 60_000 }).toBeLessThan(0.05);
-    await expect.poll(async () => (await readPos(page))!.mode, { timeout: 60_000 }).toBe(2);
-    await expect(page.getByRole('button', { name: 'Browse projects' })).toHaveCount(0);
-    await scroll(-1);
-    await expect.poll(async () => Math.abs((await readPos(page))!.z - start.z), { timeout: 60_000 }).toBeLessThan(0.05);
-    await expect.poll(async () => (await readPos(page))!.mode, { timeout: 60_000 }).toBe(2);
-    await expect(page.getByRole('button', { name: 'Browse projects' })).toBeVisible();
-
-    /* Walking is free roam's. */
-    await page.getByRole('button', { name: 'Free roam' }).click();
-    await expect(page.getByRole('button', { name: 'Free roam' })).toHaveAttribute('aria-pressed', 'true');
-
-    if (!phone) {
-      const box = (await page.locator('canvas').boundingBox())!;
-      const my = box.y + box.height * 0.4;
-      /* Unlocked, the mouse does nothing to the camera: no hover-look, no edge turning. */
-      const glance0 = await readGlance(page);
-      for (const fx of [0.01, 0.3, 0.7, 0.99, 0.5]) {
-        await page.mouse.move(box.x + box.width * fx, my);
-        await page.waitForTimeout(400);
-      }
-      await page.waitForTimeout(1500);
-      expect(await readGlance(page)).toEqual(glance0);
-      expect(glance0).toEqual([0, 0]);
-      /* Click the middle of the view: the click asks for the pointer lock (and the canvas gets keyboard
-         focus); it must not fly to an exhibit. */
-      await page.locator('canvas').click();
-      await page.keyboard.down('w');
-      /* SwiftShader renders a few frames a second, so hold W until the camera has visibly moved. */
-      await expect.poll(async () => start.z - (await readPos(page))!.z, { timeout: 20_000 }).toBeGreaterThan(0.5);
-      await page.keyboard.up('w');
-      await page.waitForTimeout(600);
-      const locked = await page.evaluate(() => document.pointerLockElement === document.querySelector('canvas'));
-      info.annotations.push({ type: 'pointer-lock', description: locked ? 'real lock granted' : 'lock NOT granted by this browser' });
-      if (locked) {
-        /* Locked: relative motion aims. Yaw grows to the left (forward is (-sin yaw, -cos yaw)), so moving
-           the mouse right turns the view right and LOWERS the yaw. W pauses the tour, so this is a full turn. */
-        const yawM0 = (await readPos(page))!.yaw;
-        for (let i = 1; i <= 12; i++) {
-          await page.mouse.move(box.x + box.width * 0.5 + i * 12, my);
-          await page.waitForTimeout(50);
-        }
-        await page.waitForTimeout(3000);
-        expect(yawM0 - (await readPos(page))!.yaw).toBeGreaterThan(8);
-        const yawM1 = (await readPos(page))!.yaw;
-        for (let i = 1; i <= 12; i++) {
-          await page.mouse.move(box.x + box.width * 0.5 + 144 - i * 24, my);
-          await page.waitForTimeout(50);
-        }
-        await page.waitForTimeout(3000);
-        expect((await readPos(page))!.yaw - yawM1).toBeGreaterThan(8);
-        /* Releasing the lock (what Esc does) stops the aiming, and the prompt changes. */
-        await expect(page.getByText('Press Esc to show cursor')).toBeVisible();
-        await page.evaluate(() => document.exitPointerLock());
-        await expect(page.getByText('Press Esc to show cursor')).toHaveCount(0);
-        await page.waitForTimeout(1500);
-        const yawR = (await readPos(page))!.yaw;
-        for (let i = 1; i <= 12; i++) {
-          await page.mouse.move(box.x + box.width * 0.3 + i * 12, my);
-          await page.waitForTimeout(50);
-        }
-        await page.waitForTimeout(2000);
-        expect(Math.abs((await readPos(page))!.yaw - yawR)).toBeLessThan(1);
-      }
-      /* Left arrow turns the view left. */
-      const yaw0 = (await readPos(page))!.yaw;
-      await page.keyboard.down('ArrowLeft');
-      await expect.poll(async () => Math.abs((await readPos(page))!.yaw - yaw0), { timeout: 20_000 }).toBeGreaterThan(10);
-      await page.keyboard.up('ArrowLeft');
-      await page.screenshot({ path: join(FRAMES, `${info.project.name}-walked.png`) });
-      return;
-    }
-
-    /* Phone: drag the stick with a real touch (CDP), keep the finger down for a screenshot. */
-    if (!cdp) return;
-    const vp = page.viewportSize()!;
-    const x0 = Math.round(vp.width * 0.2);
-    const y0 = Math.round(vp.height * 0.55);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0, id: 1 }] });
-    for (let i = 1; i <= 8; i++) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0, y: y0 - i * 8, id: 1 }] });
-      await page.waitForTimeout(60);
-    }
-    await page.waitForTimeout(1500);
-    await page.screenshot({ path: join(FRAMES, `${info.project.name}-stick.png`) });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await page.waitForTimeout(600);
-    const after = (await readPos(page))!;
-    expect(start.z - after.z).toBeGreaterThan(0.5);
-
-    /* A look finger dragged right turns the view right (yaw falls), as in mobile shooters. */
-    const yawT0 = after.yaw;
-    const lx = Math.round(vp.width * 0.6);
-    const ly = Math.round(vp.height * 0.3);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: lx, y: ly, id: 2 }] });
-    for (let i = 1; i <= 10; i++) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: lx + i * 10, y: ly, id: 2 }] });
-      await page.waitForTimeout(60);
-    }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect.poll(async () => yawT0 - (await readPos(page))!.yaw, { timeout: 20_000 }).toBeGreaterThan(5);
+/* three.js is the museum's alone: the homepage starts the scene itself, and nothing else carries it. */
+test('three.js is not in /resume', async ({ page }) => {
+  const scripts: Promise<boolean>[] = [];
+  page.on('response', (r) => {
+    if (r.request().resourceType() !== 'script') return;
+    scripts.push(
+      r
+        .text()
+        .then((t) => t.includes('WebGLRenderer'))
+        .catch(() => false),
+    );
   });
+  await page.goto('/resume');
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1500);
+  expect((await Promise.all(scripts)).some(Boolean)).toBe(false);
 });
 
-test.describe('engine cache', () => {
-  test('a second visit reads the wasm and pck from Cache Storage, not the network', async ({ browser }, info) => {
-    test.skip(info.project.name !== 'chromium', 'one browser is enough');
-    test.setTimeout(540_000);
-    const context = await browser.newContext({ baseURL: String(info.project.use.baseURL) });
-    const hits: Record<string, number> = {};
-    await context.route('**/museum/*/museum.*', async (route) => {
-      const url = new URL(route.request().url());
-      const name = url.pathname.split('/').pop()!;
-      hits[name] = (hits[name] ?? 0) + 1;
-      /* The versioned URL is what makes the server cache it forever. */
-      if (/museum\.(wasm|pck|js)$/.test(name)) expect(url.searchParams.get('v')).toMatch(/^[0-9a-f]{6,}$/);
-      await route.fulfill({
-        path: join(process.cwd(), 'public', 'museum', 'engine', name),
-        contentType: name.endsWith('.wasm') ? 'application/wasm' : undefined,
-      });
-    });
-    const visit = async () => {
-      const page = await context.newPage();
-      await page.goto('/museum');
-      const t0 = Date.now();
-      const closed = page.getByText(CLOSED);
-      await expect(page.locator('canvas').or(closed)).toHaveCSS('opacity', '1', { timeout: 480_000 });
-      const ms = Date.now() - t0;
-      const booted = !(await closed.isVisible());
-      const names = await page.evaluate(() => caches.keys());
-      await page.close();
-      return { ms, booted, names };
-    };
-    const first = await visit();
-    test.skip(!first.booted, 'engine did not boot headless here');
-    expect(hits['museum.wasm']).toBe(1);
-    expect(hits['museum.pck']).toBe(1);
-    expect(first.names.filter((n) => n.startsWith('museum-engine-'))).toHaveLength(1);
-    const second = await visit();
-    expect(second.booted).toBe(true);
-    expect(hits['museum.wasm']).toBe(1);
-    expect(hits['museum.pck']).toBe(1);
-    console.log(`[cache] ready after ${first.ms} ms on the first visit, ${second.ms} ms on the second`);
-    await context.close();
-  });
-});
-
-/* A stand-in for the Godot engine: boots instantly and hands the test the real bridge, so the
-   overlay's behaviour can be checked without the 40 MB export. */
+/* The page's controls with no scene behind them (?scene=off): the page is ready at once and the
+   test plays the scene's part through the bridge, so the overlay is checked without drawing. */
 async function enterStub(page: Page) {
-  await page.route('**/museum/*/museum.js*', (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: 'window.Engine = class { startGame() { window.museumBridge.onReady(); return Promise.resolve(); } requestQuit() {} };',
-    }),
-  );
-  await page.goto('/museum');
+  await page.goto(QUIET);
   await expect(page.locator('canvas')).toHaveCSS('opacity', '1');
 }
 
-/** Drain what the page has queued for Godot, as Godot's per-frame poll would. */
+/** Drain what the page has queued for the scene, as the scene's per-frame poll would. */
 const drain = (page: Page) =>
   page.evaluate(() => {
     const out: string[] = [];
@@ -401,7 +219,7 @@ const tour = (page: Page, state: string) => page.evaluate((s) => window.museumBr
 const focus = (page: Page, id: string) => page.evaluate((i) => window.museumBridge!.onFocus(i), id);
 const NAV = 'Museum navigation';
 
-test.describe('museum overlay (stub engine)', () => {
+test.describe('museum overlay (no scene)', () => {
   test('Browse projects shows on the stage, sends browse once, then the icon bar takes over', async ({ page }) => {
     await enterStub(page);
     const browse = page.getByRole('button', { name: 'Browse projects' });
@@ -478,7 +296,7 @@ test.describe('museum overlay (stub engine)', () => {
     await expect(menu.getByRole('button', { name: 'Stage' })).toHaveAttribute('aria-current', 'true');
   });
 
-  test('the menu switches the song: Godot is told, the lights get its cue sheet, the menu stays open', async ({ page }) => {
+  test('the menu switches the song: the scene is told, the lights get its cue sheet, the menu stays open', async ({ page }) => {
     await enterStub(page);
     await tour(page, 'touring');
     await page.getByRole('button', { name: 'Project menu' }).click();
@@ -509,15 +327,6 @@ test.describe('museum overlay (stub engine)', () => {
     expect(until).toBeGreaterThan(5);
     expect(until).toBeLessThanOrEqual(8.6);
     await page.screenshot({ path: join(FRAMES, `${test.info().project.name}-menu.png`) });
-  });
-
-  test('four exhibits have a video for Godot to play in their frame; the rest have none', async ({ page }) => {
-    await enterStub(page);
-    const urls = await page.evaluate(() =>
-      ['mfrs', 'oathkeep', 'prognosticator', 'warehouse', 'testq', 'resume'].map((id) => window.museumBridge!.videoUrl(id)),
-    );
-    for (const u of urls.slice(0, 4)) expect(u).toMatch(/\/museum\/[0-9a-f]+\/videos\/[a-z-]+\.ogv$/);
-    expect(urls.slice(4)).toEqual(['', '']);
   });
 
   test('the menu has a close button in its top-right corner', async ({ page }) => {
@@ -638,19 +447,16 @@ test.describe('museum overlay (stub engine)', () => {
     await expect(mute).toHaveCSS('background-color', 'rgb(255, 42, 42)');
   });
 
-  test('the unmute prompt starts with the page, during the download, and goes on the closed sign', async ({ page }) => {
+  test('the unmute prompt is there from the start, and not on the closed sign', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.route('**/museum/*/museum.js*', async (route) => {
-      await new Promise((r) => setTimeout(r, 6000));
-      await route.fulfill({ status: 404, body: 'nope' });
-    });
-    await page.goto('/museum');
-    await expect(page.getByRole('progressbar')).toBeVisible();
+    await enterStub(page);
     await expect(page.getByText('Turn on the music')).toBeVisible();
     const mute = page.getByRole('button', { name: 'Play music' });
     await expect(mute).toHaveCSS('background-color', 'rgb(255, 42, 42)');
     await expect.poll(() => mute.evaluate((el) => (el as HTMLElement).style.boxShadow)).toMatch(/255, ?42, ?42/);
     /* No game, no prompt. */
+    await noWebGL2(page);
+    await page.goto('/museum');
     await expect(page.getByText(CLOSED)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Turn on the music')).toHaveCount(0);
   });
@@ -749,7 +555,7 @@ const setLock = (page: Page, on: boolean) =>
     document.dispatchEvent(new Event('pointerlockchange'));
   }, on);
 
-test.describe('pointer-lock prompts (stub engine)', () => {
+test.describe('pointer-lock prompts (no scene)', () => {
   test('desktop: "Click to aim" fades after a few seconds and returns on release; Esc prompt while locked', async ({ page }, info) => {
     test.skip(info.project.name !== 'chromium', 'desktop only');
     mkdirSync(FRAMES, { recursive: true });
@@ -785,7 +591,7 @@ test.describe('pointer-lock prompts (stub engine)', () => {
     await expect(hint).toBeHidden({ timeout: 8000 });
   });
 
-  test('the bridge reports the lock state to Godot', async ({ page }, info) => {
+  test('the bridge reports the lock state to the scene', async ({ page }, info) => {
     test.skip(info.project.name !== 'chromium', 'desktop only');
     await enterStub(page);
     expect(await page.evaluate(() => window.museumBridge!.pointerLocked())).toBe(false);
@@ -803,7 +609,7 @@ test.describe('pointer-lock prompts (stub engine)', () => {
     await expect(page.getByText('Press Esc to show cursor')).toHaveCount(0);
   });
 
-  test('the wheel and swipes on the canvas add up for Godot; free roam swallows them and toggles the mode', async ({ page }, info) => {
+  test('the wheel and swipes on the canvas add up for the scene; free roam swallows them and toggles the mode', async ({ page }, info) => {
     await enterStub(page);
     await tour(page, 'stage');
     await drain(page);

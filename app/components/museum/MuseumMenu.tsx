@@ -41,7 +41,7 @@ export function MuseumMenu({
 }: {
   entries: MenuEntry[];
   onGo: (id: string) => void;
-  /** The song changed: Godot takes the new cue sheet. */
+  /** The song changed: the scene takes the new cue sheet. */
   onSong: () => void;
   onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void;
   onClose: () => void;

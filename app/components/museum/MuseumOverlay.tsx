@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MutableRefObject } from "react";
 import { AnimatePresence } from "motion/react";
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Info, Menu, Pause, Play, X } from "lucide-react";
-import { EXHIBITS } from "./exhibits";
 import { FreeRoamButton } from "./FreeRoamButton";
 import { LeaveModal } from "./LeaveModal";
 import { MuseumDetails, PANEL_MARGIN, PANEL_WIDTH } from "./MuseumDetails";
@@ -19,6 +18,8 @@ interface Props {
   /** A touch screen: the scroll hint says swipe. */
   touch: boolean;
   send: (cmd: MuseumCommand) => void;
+  /** The exhibits in walking order (museum-lite/exhibits.ts). */
+  exhibits: readonly { id: string; title: string; href: string }[];
   /** Filled with a function returning the CSS px the controls and menu cover at the bottom. */
   insetRef: MutableRefObject<() => number>;
   /** Filled with a function returning the CSS px the details panel covers at the right edge (0 on phones). */
@@ -59,7 +60,7 @@ function useWide(): boolean {
  * canvas still gets swipes and taps; only the controls catch them. No text
  * except the one Browse button and the menu's list of titles.
  */
-export function MuseumOverlay({ focusId, tour, free, onToggleFree, touch, send, insetRef, rightInsetRef, framingRef }: Props) {
+export function MuseumOverlay({ focusId, tour, free, onToggleFree, touch, send, insetRef, rightInsetRef, framingRef, exhibits }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -141,7 +142,7 @@ export function MuseumOverlay({ focusId, tour, free, onToggleFree, touch, send, 
     }
   };
 
-  const exhibit = EXHIBITS.find((e) => e.id === focusId);
+  const exhibit = exhibits.find((e) => e.id === focusId);
   const browsing = tour === "touring" || tour === "paused" || tour === "end";
   const playing = tour === "touring";
   /* The details panel follows the camera: only at an exhibit, and only on a tour (not the stage hold). */
@@ -149,7 +150,7 @@ export function MuseumOverlay({ focusId, tour, free, onToggleFree, touch, send, 
   /* The two framed shots bracket the exhibits: the stage hold first, the marquee view last. */
   const entries = [
     { id: "stage", title: "Stage", active: focusId === "stage" },
-    ...EXHIBITS.map((e) => ({ id: e.id, title: e.title, active: e.id === focusId })),
+    ...exhibits.map((e) => ({ id: e.id, title: e.title, active: e.id === focusId })),
     { id: "entrance", title: "Entrance", active: tour === "end" },
   ];
   const pad = { paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" };
