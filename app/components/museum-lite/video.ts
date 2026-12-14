@@ -7,8 +7,7 @@ import type { BayBuild } from "./hall";
  * the art shader crossfades from the still to the video once frames are coming, and back when focus
  * moves on. Reduced motion: no videos. A page hidden or scrolled away pauses it.
  *
- * The Godot build needs Theora files from the CDN, which browsers no longer play. Here the browser
- * decodes, so the loops are the homepage's own mp4s (the lead picture's `video` in homepage/projects.ts), cropped
+ * The browser decodes, so the loops are the homepage's own mp4s (the lead picture's `video` in homepage/projects.ts), cropped
  * in the shader to fill the frame.
  */
 

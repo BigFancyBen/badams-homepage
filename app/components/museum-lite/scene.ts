@@ -18,10 +18,10 @@ import { Stage } from "./stage";
 import { Tour } from "./tour";
 
 /**
- * The three.js museum: the hall of museum/scripts/ (the Godot project) rebuilt on three.js. It
- * speaks the Godot scene's side of `window.museumBridge`, so the page around it (the overlay, the
- * details panel, the menu, the music) is the one /museum uses. This module and everything it
- * imports load with a dynamic import, so three.js is in no other route's bundle.
+ * The museum's scene: the hall of museum/scripts/ (the Godot project it was first built in) on
+ * three.js. It answers `window.museumBridge` as that scene did, which is how the page around it
+ * (the overlay, the details panel, the menu, the music) talks to it. This module and everything it
+ * imports load with a dynamic import, so three.js is in no route's bundle until a museum starts.
  */
 
 /** Phones draw at most this many pixels (main.gd MAX_PIXELS): past it the frame is fill-rate bound. */

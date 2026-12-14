@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MutableRefObject } from "react";
 import { AnimatePresence } from "motion/react";
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Info, Menu, Pause, Play, X } from "lucide-react";
-import { EXHIBITS } from "./exhibits";
 import { FreeRoamButton } from "./FreeRoamButton";
 import { LeaveModal } from "./LeaveModal";
 import { MuseumDetails, PANEL_MARGIN, PANEL_WIDTH } from "./MuseumDetails";
@@ -19,8 +18,8 @@ interface Props {
   /** A touch screen: the scroll hint says swipe. */
   touch: boolean;
   send: (cmd: MuseumCommand) => void;
-  /** The exhibits in walking order, when the scene hangs a list of its own (the three.js build); EXHIBITS otherwise. */
-  exhibits?: readonly { id: string; title: string; href: string }[];
+  /** The exhibits in walking order (museum-lite/exhibits.ts). */
+  exhibits: readonly { id: string; title: string; href: string }[];
   /** Filled with a function returning the CSS px the controls and menu cover at the bottom. */
   insetRef: MutableRefObject<() => number>;
   /** Filled with a function returning the CSS px the details panel covers at the right edge (0 on phones). */
@@ -61,7 +60,7 @@ function useWide(): boolean {
  * canvas still gets swipes and taps; only the controls catch them. No text
  * except the one Browse button and the menu's list of titles.
  */
-export function MuseumOverlay({ focusId, tour, free, onToggleFree, touch, send, insetRef, rightInsetRef, framingRef, exhibits = EXHIBITS }: Props) {
+export function MuseumOverlay({ focusId, tour, free, onToggleFree, touch, send, insetRef, rightInsetRef, framingRef, exhibits }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);

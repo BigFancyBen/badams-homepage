@@ -2,17 +2,11 @@ import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-/* The project details panel, checked against a stand-in for the Godot engine (see museum.spec.ts). */
+/* The project details panel, checked with no scene behind the page (see enterStub in museum.spec.ts). */
 const SHOTS = process.env.MUSEUM_DETAILS_SHOTS_DIR;
 
 async function enterStub(page: Page) {
-  await page.route('**/museum/*/museum.js*', (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: 'window.Engine = class { startGame() { window.museumBridge.onReady(); return Promise.resolve(); } requestQuit() {} };',
-    }),
-  );
-  await page.goto('/museum');
+  await page.goto('/museum?scene=off');
   await expect(page.locator('canvas')).toHaveCSS('opacity', '1');
 }
 
@@ -50,7 +44,7 @@ const unfold = async (page: Page) => {
   await expect(page.getByRole('button', { name: 'Close project details' })).toBeVisible();
 };
 
-test.describe('museum project details (stub engine)', () => {
+test.describe('museum project details (no scene)', () => {
   test('arriving at an exhibit opens the panel with its homepage copy, after a short delay', async ({ page }) => {
     await enterStub(page);
     await tour(page, 'touring');

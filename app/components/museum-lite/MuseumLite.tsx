@@ -20,7 +20,7 @@ declare global {
   }
 }
 
-/* The scene opens on the build: the first drop lands this many seconds after it appears (as /museum). */
+/* The scene opens on the build: the first drop lands this many seconds after it appears. */
 const DROP_LEAD_SECONDS = 8.5;
 /* Embedded: how long the hero has the page to itself after it loads, ms. */
 const HERO_MS = 3000;
@@ -37,10 +37,11 @@ function hasWebGL2(): boolean {
 }
 
 /**
- * The museum drawn with three.js (scene.ts) instead of the Godot export, under the same page: the
- * overlay, details panel, menu and music are /museum's own components, and the scene answers the
- * same bridge the Godot scene does. There is no engine to download, so the scene starts as the
- * page opens and the poster is up only while the shaders compile.
+ * The museum, drawn with three.js (scene.ts): /museum full screen, and the homepage's section under
+ * its hero. The page's side (overlay, details panel, menu, music: ../museum) talks to the scene
+ * through window.museumBridge, the surface the Godot build it replaced answered. There is no engine
+ * to download, so the scene starts as the page opens and the poster is up only while the shaders
+ * compile.
  *
  * `embedded` is the homepage's section. There the scene runs by itself, silent and with no
  * controls: it takes no input, so the page scrolls past it, and it draws only while on screen. It
@@ -52,7 +53,8 @@ function hasWebGL2(): boolean {
  * Query parameters, for measuring: `song` picks the song by id, `t` holds it at that many seconds, `stop` holds that tour
  * position with no page controls, `dpr` caps the pixel ratio, `tier=mobile|desktop` forces the
  * quality tier, `gpu` waits for the GPU every frame (so the frame times in `window.museumLite`
- * include it).
+ * include it). `scene=off` builds no scene: the page's controls come up with nothing behind them,
+ * and the e2e tests play the scene's part through the bridge.
  */
 export function MuseumLite({ exhibits, embedded = false }: { exhibits: SizedExhibit[]; embedded?: boolean }) {
   /* Embedded: false while the scene runs by itself, true once the visitor has stepped in. */
@@ -150,13 +152,14 @@ export function MuseumLite({ exhibits, embedded = false }: { exhibits: SizedExhi
 
   /** Builds the scene on the canvas; returns how to take it down. */
   const boot = (canvas: HTMLCanvasElement, isCancelled: () => boolean): (() => void) => {
-    if (!hasWebGL2()) {
+    const params = new URLSearchParams(window.location.search);
+    const off = params.get("scene") === "off";
+    if (!off && !hasWebGL2()) {
       setFailDetail("no WebGL2");
       setStatus("failed");
       return () => {};
     }
     const cancelled = isCancelled;
-    const params = new URLSearchParams(window.location.search);
     const num = (key: string): number | undefined => {
       const v = params.get(key);
       return v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined;
@@ -192,6 +195,13 @@ export function MuseumLite({ exhibits, embedded = false }: { exhibits: SizedExhi
     let handle: LiteHandle | null = null;
     const tier = params.get("tier");
     const mobile = tier === "mobile" || (tier !== "desktop" && window.matchMedia("(pointer: coarse)").matches);
+    if (off) {
+      window.museumBridge?.onReady();
+      return () => {
+        bridge.dispose();
+        bridgeRef.current = null;
+      };
+    }
     import("./scene")
       .then(({ createMuseumLite }) => {
         if (cancelled()) return;
@@ -211,7 +221,7 @@ export function MuseumLite({ exhibits, embedded = false }: { exhibits: SizedExhi
         window.museumLite = handle.stats;
       })
       .catch((err) => {
-        console.warn("[museum-lite]", err);
+        console.warn("[museum]", err);
         setFailDetail(err instanceof Error ? `${err.name}: ${err.message}` : String(err));
         setStatus("failed");
       });
