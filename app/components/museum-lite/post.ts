@@ -78,6 +78,7 @@ uniform float grade;
 uniform float toe;
 uniform float gain;
 uniform float time;
+uniform float fade;
 varying vec2 vUv;
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -100,7 +101,7 @@ void main() {
 	float r2 = dot(p * vec2(0.8, 1.0), p * vec2(0.8, 1.0));
 	c *= 1.0 - smoothstep(0.35, 1.7, r2 * 1.3) * 0.55;
 	c += (hash(gl_FragCoord.xy + fract(time) * 61.0) - 0.5) * 0.012;
-	gl_FragColor = vec4(c, 1.0);
+	gl_FragColor = vec4(c * (1.0 - fade), 1.0);
 }
 `;
 
@@ -144,6 +145,7 @@ export class Post {
       toe: { value: mobile ? 0.03 : 0.08 },
       gain: { value: mobile ? 1.22 : 1.47 },
       time: { value: 0 },
+      fade: { value: 0 },
     });
     /* one triangle that covers the screen */
     const g = new BufferGeometry();
@@ -177,7 +179,31 @@ export class Post {
     this.renderer.render(this.quadScene, this.quadCamera);
   }
 
-  render(scene: Scene, camera: Camera, seconds: number): void {
+  /**
+   * Compiles the scene's shaders as they will be drawn here. A program is built for the target it
+   * draws into, so a warm-up against the canvas would build a set that is never used and leave the
+   * real ones to compile, one after another, inside the first frame.
+   */
+  warm(scene: Scene, camera: Camera): Promise<unknown> {
+    const r = this.renderer;
+    r.setRenderTarget(this.target);
+    const jobs: Promise<unknown>[] = [r.compileAsync(scene, camera)];
+    const pass = (material: ShaderMaterial, to: WebGLRenderTarget | null) => {
+      this.quad.material = material;
+      r.setRenderTarget(to);
+      jobs.push(r.compileAsync(this.quadScene, this.quadCamera));
+    };
+    if (this.bloom) {
+      pass(this.downMat, this.down[0]);
+      if (this.up.length) pass(this.upMat, this.up[0]);
+    }
+    pass(this.finalMat, null);
+    r.setRenderTarget(null);
+    return Promise.all(jobs);
+  }
+
+  /** `fade`: 0 the picture, 1 black (the dip on a long jump). */
+  render(scene: Scene, camera: Camera, seconds: number, fade = 0): void {
     const r = this.renderer;
     r.setRenderTarget(this.target);
     r.render(scene, camera);
@@ -205,6 +231,7 @@ export class Post {
       this.finalMat.uniforms.tGlow.value = src.texture;
     }
     this.finalMat.uniforms.time.value = seconds;
+    this.finalMat.uniforms.fade.value = fade;
     this.draw(this.finalMat, null);
   }
 

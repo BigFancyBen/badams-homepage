@@ -5,13 +5,13 @@
  * little more than renamed built-ins. Written in three.js's ShaderMaterial dialect.
  */
 
-const OUT = /* glsl */ `
+export const OUT = /* glsl */ `
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 `;
 
 /** lite.gdshaderinc, in world space. Ends with the hall's thin distance haze. */
-const LITE = /* glsl */ `
+export const LITE = /* glsl */ `
 uniform vec3 ltAmbient;
 uniform vec4 ltSpotPos;
 uniform vec4 ltSpotDir;
@@ -90,12 +90,15 @@ void main() {
 }
 `;
 
-/** mat_floor.gdshader: black marble in 0.8 m slabs with hairline seams. No normal map in the spike. */
+/** mat_floor.gdshader: black marble in 0.8 m slabs with hairline seams. USE_N adds the scan's normal map. */
 export const floorShader = {
   vertexShader: WORLD_VERT,
   fragmentShader: /* glsl */ `
 uniform sampler2D texA;
 uniform sampler2D texR;
+#ifdef USE_N
+uniform sampler2D texN;
+#endif
 uniform vec3 tint;
 varying vec3 wp;
 ${LITE}
@@ -124,40 +127,156 @@ void main() {
 	float xs = e.x < e.y ? 1.0 : 0.0;
 	vec2 sd = vec2(xs * (f.x < 0.5 ? -1.0 : 1.0), (1.0 - xs) * (f.y < 0.5 ? -1.0 : 1.0));
 	float cham = (1.0 - smoothstep(seamW, seamW * 3.0 + aa, edge)) * farFade;
-	vec3 n = normalize(vec3(sd.x * cham * 0.5, 1.0, sd.y * cham * 0.5));
+	vec2 tn = vec2(0.0);
+	#ifdef USE_N
+	tn = (textureGrad(texN, uv, dx, dy).xy * 2.0 - 1.0) * 0.35;
+	#endif
+	vec3 n = normalize(vec3(tn.x + sd.x * cham * 0.5, 1.0, -tn.y + sd.y * cham * 0.5));
 	float tone = 0.88 + 0.24 * h;
 	vec3 albedo = pow(alb, vec3(0.85)) * tint * tone * (1.0 - 0.9 * seam);
 	float rough = clamp(mix(rgh * 0.3, 0.55, seam), 0.04, 1.0);
 	vec3 V = normalize(cameraPosition - wp);
 	float fr = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0);
-	/* Contact darkening where the floor meets the walls: a gradient, not the Godot scene's baked AO. */
-	float ao = mix(0.55, 1.0, smoothstep(0.0, 0.9, 7.0 - abs(wp.x)));
-	vec3 col = liteShade(albedo, rough, 0.0, 0.75, ao, n, wp) + vec3(0.0116, 0.0092, 0.0084) * fr * (1.0 - seam);
+	vec3 col = liteShade(albedo, rough, 0.0, 0.75, 1.0, n, wp) + vec3(0.0116, 0.0092, 0.0084) * fr * (1.0 - seam);
 	gl_FragColor = vec4(col, 0.0);
 	${OUT}
 }
 `,
 };
 
-/** mat_wall.gdshader: the plaster scan projected along the face's own axis. Used for walls and ceiling. */
-export const wallShader = {
-  vertexShader: WORLD_VERT,
-  fragmentShader: /* glsl */ `
-uniform sampler2D texA;
-uniform vec3 tint;
-uniform float rough;
+/** mat_common.gdshaderinc: world-space triplanar sampling, one fetch on a flat axis-aligned face. */
+const TRI = /* glsl */ `
+struct Tri {
+	vec3 w;
+	vec2 uv[3];
+	vec2 dx[3];
+	vec2 dy[3];
+};
+Tri triSetup(vec3 p0, vec3 n, float scale, bool swapY, float sharp) {
+	Tri t;
+	vec3 a = pow(abs(n), vec3(sharp));
+	#ifdef CHEAP
+	if (a.x >= a.y && a.x >= a.z) a = vec3(1.0, 0.0, 0.0);
+	else if (a.y >= a.z) a = vec3(0.0, 1.0, 0.0);
+	else a = vec3(0.0, 0.0, 1.0);
+	#endif
+	t.w = a / max(a.x + a.y + a.z, 0.0001);
+	vec3 p = p0 * scale;
+	t.uv[0] = vec2(p.z, p.y);
+	t.uv[1] = swapY ? vec2(p.z, p.x) : vec2(p.x, p.z);
+	t.uv[2] = vec2(p.x, p.y);
+	vec3 ddx = dFdx(p);
+	vec3 ddy = dFdy(p);
+	t.dx[0] = vec2(ddx.z, ddx.y); t.dy[0] = vec2(ddy.z, ddy.y);
+	t.dx[1] = swapY ? vec2(ddx.z, ddx.x) : vec2(ddx.x, ddx.z);
+	t.dy[1] = swapY ? vec2(ddy.z, ddy.x) : vec2(ddy.x, ddy.z);
+	t.dx[2] = vec2(ddx.x, ddx.y); t.dy[2] = vec2(ddy.x, ddy.y);
+	return t;
+}
+#define TRI_FETCH(s, t, i) (t.w[i] > 0.001 ? textureGrad(s, t.uv[i], t.dx[i], t.dy[i]) * t.w[i] : vec4(0.0))
+#define triSample(s, t) (TRI_FETCH(s, t, 0) + TRI_FETCH(s, t, 1) + TRI_FETCH(s, t, 2))
+#define TRI_FETCH_N(s, t, i) (t.w[i] > 0.001 ? textureGrad(s, t.uv[i], t.dx[i], t.dy[i]).xyz * 2.0 - 1.0 : vec3(0.0))
+/* whiteout-blended; the scans are OpenGL normal maps sampled with image-space v, so green is flipped */
+vec3 triNormal(vec3 tx, vec3 ty, vec3 tz, Tri t, vec3 n0, float strength) {
+	vec3 n = vec3(0.0);
+	if (t.w.x > 0.001) {
+		vec2 d = vec2(tx.x, -tx.y) * strength;
+		n += vec3(abs(tx.z) * n0.x, d.y + n0.y, d.x + n0.z) * t.w.x;
+	}
+	if (t.w.y > 0.001) {
+		vec2 d = vec2(ty.x, -ty.y) * strength;
+		n += vec3(d.x + n0.x, abs(ty.z) * n0.y, d.y + n0.z) * t.w.y;
+	}
+	if (t.w.z > 0.001) {
+		vec2 d = vec2(tz.x, -tz.y) * strength;
+		n += vec3(d.x + n0.x, d.y + n0.y, abs(tz.z) * n0.z) * t.w.z;
+	}
+	return normalize(n);
+}
+`;
+
+/**
+ * mat_pbr.gdshader: a scanned surface (albedo, roughness, optionally a normal map with USE_N) laid on in
+ * world space, with a tint, a grazing-angle sheen (velvet) and the baked occlusion in the vertex
+ * colour. Works for a merged world-space mesh and for an InstancedMesh. CHEAP samples one axis only.
+ */
+export const pbrShader = {
+  vertexShader: /* glsl */ `
+attribute vec4 aColor;
 varying vec3 wp;
 varying vec3 wn;
+varying vec3 vCol;
+void main() {
+	vec4 w = vec4(position, 1.0);
+	vec3 n = normal;
+	#ifdef USE_INSTANCING
+	w = instanceMatrix * w;
+	n = mat3(instanceMatrix) * n;
+	#endif
+	w = modelMatrix * w;
+	wp = w.xyz;
+	wn = normalize(mat3(modelMatrix) * n);
+	vCol = aColor.rgb;
+	gl_Position = projectionMatrix * viewMatrix * w;
+}
+`,
+  fragmentShader: /* glsl */ `
+uniform sampler2D texA;
+uniform sampler2D texR;
+#ifdef USE_N
+uniform sampler2D texN;
+uniform float normalStrength;
+#endif
+uniform float uvScale;
+uniform float sharp;
+uniform bool grainSwap;
+uniform vec3 tint;
+uniform float roughMult;
+uniform float metallic;
+uniform float spec;
+uniform vec3 sheenColor;
+uniform float sheenPow;
+uniform vec3 emission;
+varying vec3 wp;
+varying vec3 wn;
+varying vec3 vCol;
+${TRI}
 ${LITE}
 void main() {
-	vec3 n = normalize(wn);
-	vec3 a = abs(n);
-	vec3 p = wp * 0.4;
-	vec2 uv = a.x >= a.y && a.x >= a.z ? p.zy : (a.y >= a.z ? p.xz : p.xy);
-	vec3 alb = texture2D(texA, uv).rgb * tint;
-	float ao = mix(0.5, 1.0, smoothstep(0.0, 0.8, wp.y)) * mix(0.5, 1.0, smoothstep(0.0, 1.1, 9.0 - wp.y));
-	gl_FragColor = vec4(liteShade(alb, rough, 0.0, 0.45, ao, n, wp), 0.0);
+	vec3 n0 = normalize(wn);
+	if (!gl_FrontFacing) n0 = -n0;
+	Tri t = triSetup(wp, n0, uvScale, grainSwap, sharp);
+	vec3 alb = triSample(texA, t).rgb;
+	float rgh = triSample(texR, t).r;
+	vec3 n = n0;
+	#ifdef USE_N
+	n = triNormal(TRI_FETCH_N(texN, t, 0), TRI_FETCH_N(texN, t, 1), TRI_FETCH_N(texN, t, 2), t, n0, normalStrength);
+	#endif
+	vec3 V = normalize(cameraPosition - wp);
+	float fr = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), sheenPow);
+	vec3 lit = liteShade(alb * tint * vCol, clamp(rgh * roughMult, 0.03, 1.0), metallic, spec, 1.0, n, wp);
+	gl_FragColor = vec4(lit + sheenColor * fr + emission, 0.0);
 	${OUT}
+}
+`,
+};
+
+/** arch_contact.gdshader: a soft dark quad multiplied onto what is behind it. The vertex colour's alpha is the shadow amount. */
+export const contactShader = {
+  vertexShader: /* glsl */ `
+attribute vec4 aColor;
+varying vec4 vc;
+void main() {
+	vc = aColor;
+	gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+}
+`,
+  fragmentShader: /* glsl */ `
+varying vec4 vc;
+void main() {
+	float a = clamp(vc.a, 0.0, 1.0);
+	a = a * a * (3.0 - 2.0 * a);
+	gl_FragColor = vec4(mix(vec3(1.0), vc.rgb, a), 1.0);
 }
 `,
 };
@@ -165,18 +284,46 @@ void main() {
 /** Every static box and column, merged into one mesh: colour, roughness and metalness ride on the vertices. */
 export const solidShader = {
   vertexShader: /* glsl */ `
+#ifdef MOVING
+/* a part that moves (the DJ): placed by its matrix, one surface per instance or per mesh */
+#ifdef USE_INSTANCING
+attribute vec3 iCol;
+attribute vec2 iMr;
+#else
+uniform vec3 uCol;
+uniform vec2 uMr;
+#endif
+#else
 attribute vec3 aCol;
 attribute vec2 aMr;
+#endif
 varying vec3 wp;
 varying vec3 wn;
 varying vec3 vCol;
 varying vec2 vMr;
 void main() {
+	#ifdef MOVING
+	mat4 m = modelMatrix;
+	#ifdef USE_INSTANCING
+	m = m * instanceMatrix;
+	vCol = iCol;
+	vMr = iMr;
+	#else
+	vCol = uCol;
+	vMr = uMr;
+	#endif
+	vec4 w = m * vec4(position, 1.0);
+	wp = w.xyz;
+	/* the scales here are not uniform: the normal goes through the inverse scale */
+	mat3 m3 = mat3(m);
+	wn = normalize(m3 * (normal / vec3(dot(m3[0], m3[0]), dot(m3[1], m3[1]), dot(m3[2], m3[2]))));
+	#else
 	wp = position;
 	wn = normal;
 	vCol = aCol;
 	vMr = aMr;
-	gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+	#endif
+	gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }
 `,
   fragmentShader: /* glsl */ `
@@ -184,11 +331,21 @@ varying vec3 wp;
 varying vec3 wn;
 varying vec3 vCol;
 varying vec2 vMr;
+uniform float rig;
 ${LITE}
 void main() {
 	vec3 n = normalize(wn);
 	if (!gl_FrontFacing) n = -n;
-	gl_FragColor = vec4(liteShade(vCol, vMr.x, vMr.y, 0.5, 1.0, n, wp), 0.0);
+	vec3 c = liteShade(vCol, vMr.x, vMr.y, 0.5, 1.0, n, wp);
+	/* stage_solid.gdshader: a fake red spill from the rig and the screen on the stage hardware, since
+	   the hall has no real lights there: edges toward the viewer catch red, and the show level drives it */
+	if (wp.z < -101.5) {
+		float fr = pow(1.0 - clamp(dot(n, normalize(cameraPosition - wp)), 0.0, 1.0), 2.5);
+		float zs = smoothstep(-100.0, -122.0, wp.z);
+		float up = 0.35 + 0.65 * clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
+		c += vec3(1.0, 0.07, 0.05) * rig * (0.14 + 0.5 * zs) * up * (0.25 + 1.3 * fr) * 0.7;
+	}
+	gl_FragColor = vec4(c, 0.0);
 	${OUT}
 }
 `,
@@ -445,16 +602,8 @@ void main() {
 `,
 };
 
-/** stage_screen.gdshader and its include: the LED wall's patterns, a pure function of the beat. */
-export const screenShader = {
-  vertexShader: /* glsl */ `
-varying vec2 vUv;
-void main() {
-	vUv = uv;
-	gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`,
-  fragmentShader: /* glsl */ `
+/** stage_screen.gdshaderinc: the LED wall's patterns as `stScreen(uv)`, a pure function of the beat uniforms it declares. The mirror ball reflects the same wall. */
+export const SCREEN_FN = /* glsl */ `
 uniform vec2 res;
 uniform float beat;
 uniform float bar;
@@ -464,7 +613,6 @@ uniform float down;
 uniform float build;
 uniform float mode;
 uniform float blk;
-varying vec2 vUv;
 
 float stH(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -563,6 +711,20 @@ vec3 stScreen(vec2 uv) {
 	v *= (0.35 + 0.65 * energy + 0.1 * drop) * blk;
 	return stRamp(v);
 }
+`;
+
+/** stage_screen.gdshader and its include: the LED wall's patterns, a pure function of the beat. */
+export const screenShader = {
+  vertexShader: /* glsl */ `
+varying vec2 vUv;
+void main() {
+	vUv = uv;
+	gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`,
+  fragmentShader: /* glsl */ `
+${SCREEN_FN}
+varying vec2 vUv;
 void main() {
 	vec3 col = stScreen(vUv);
 	vec2 g = fract(vUv * res) - 0.5;
@@ -578,7 +740,11 @@ void main() {
 /** How much of a picture's pixel is the picture: the rest lets a beam crossing it show faintly (see post.ts). */
 export const ART_ALPHA = 0.9;
 
-/** A picture on the wall, true-colour: no lighting, no tonemap. Its alpha marks it for the final pass. */
+/**
+ * A picture on the wall, true-colour: no lighting, no tonemap. Its alpha marks it for the final
+ * pass. `shown` fades the image in once it has loaded (a dark board until then); `video` with
+ * `videoMix` plays an exhibit's loop over the still (the video's pixels are sRGB, decoded here).
+ */
 export const artShader = {
   vertexShader: /* glsl */ `
 varying vec2 vUv;
@@ -589,10 +755,21 @@ void main() {
 `,
   fragmentShader: /* glsl */ `
 uniform sampler2D map;
+uniform sampler2D video;
+uniform float videoMix;
+uniform vec4 videoUv;
 uniform float level;
+uniform float shown;
 varying vec2 vUv;
 void main() {
-	gl_FragColor = vec4(texture2D(map, vUv).rgb * level, ${ART_ALPHA.toFixed(2)});
+	vec3 c = vec3(0.012, 0.01, 0.01);
+	if (shown > 0.0) c = mix(c, texture2D(map, vUv).rgb, shown);
+	if (videoMix > 0.0) {
+		vec3 v = texture2D(video, (vUv - 0.5) * videoUv.xy + 0.5).rgb;
+		v = mix(v / 12.92, pow((v + 0.055) / 1.055, vec3(2.4)), step(0.04045, v));
+		c = mix(c, v, videoMix);
+	}
+	gl_FragColor = vec4(c * level, ${ART_ALPHA.toFixed(2)});
 	#include <colorspace_fragment>
 }
 `,

@@ -12,7 +12,7 @@ import {
 } from "three";
 import { fposmod, lerp, smoothstep, type Beat } from "./beat";
 import { hash01, type Fixtures } from "./fixtures";
-import { SURFACES, type Solids } from "./hall";
+import { SURFACES, type Solids } from "./solids";
 import { clipLen, DECK_H, HALF_W, ST_Z0, ST_Z1, type Plan } from "./hallPlan";
 import { pxShader, screenShader } from "./shaders";
 import { reds } from "./show";
@@ -80,8 +80,17 @@ export class Stage {
   private gw = new Float32Array(4);
   private c = new Float32Array(3);
   private mobile: boolean;
+  /** The show level this frame, 0..1 (the mirror ball and the DJ booth follow it). */
+  level = 0;
+  /** Where the DJ stands: the top of the riser, and the booth's z. */
+  readonly djTop = DECK_H + 0.94;
+  readonly djZ = -116;
 
-  constructor(scene: Scene, solids: Solids, mobile: boolean) {
+  constructor(
+    scene: Scene,
+    private solids: Solids,
+    mobile: boolean,
+  ) {
     this.mobile = mobile;
     const quad = new PlaneGeometry(1, 1);
     this.pxCol = new Float32Array(MAX_PX * 4);
@@ -261,6 +270,15 @@ export class Stage {
     solids.box(4.6, 0.83, 0.9, 0, top + 0.415, rz + 0.35, S.rubber);
     solids.box(4.8, 0.07, 1.1, 0, top + 0.87, rz + 0.35, S.steel);
     this.screen(scene, 4.2, 0.62, 0, top + 0.41, rz + 0.35 + 0.451, 64, 12);
+    /* the steps up to the riser, and the two players and the mixer on the booth */
+    for (let j = 0; j < 2; j++) solids.box(2.4, 0.3 * (j + 1), 0.4, 0, dh + 0.15 * (j + 1), rz + 1.8 + 0.4 * (1 - j), S.rubber);
+    for (const sx of [-1, 1]) solids.box(0.44, 0.1, 0.52, sx * 0.62, top + 0.96, rz + 0.35, S.steel);
+    solids.box(0.36, 0.1, 0.46, 0, top + 0.96, rz + 0.35, S.steel);
+  }
+
+  /** Another material that shows the LED wall (the mirror ball reflects it): it gets the wall's beat uniforms each frame. */
+  addScreen(mat: ShaderMaterial): void {
+    this.screens.push(mat);
   }
 
   private setPx(i: number, r: number, g: number, b: number): void {
@@ -291,6 +309,8 @@ export class Stage {
     else wake = Math.min(Math.max(0.3 + 0.75 * e, 0), 1);
     wake *= black;
     const lvl = wake * (0.4 + 0.6 * e);
+    this.level = lvl;
+    this.solids.rig.value = lvl * (0.7 + 0.3 * kp);
     const gw = this.gw;
     gw[0] = smoothstep(0, 0.12, wake);
     gw[1] = smoothstep(0.2, 0.42, wake);

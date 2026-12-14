@@ -1,36 +1,45 @@
 import { AgXToneMapping, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import exhibits from "../../../museum/exhibits.json";
+import type { MuseumBridge } from "../museum/museumBridge";
 import type { Song } from "../museum/songs";
 import { clamp, makeBeat, refreshBeat } from "./beat";
 import { Fixtures } from "./fixtures";
-import { buildHall, makeLite, Solids } from "./hall";
-import { planWall, poseAt, stops, type Pose } from "./hallPlan";
+import { buildHall, PictureLoader } from "./hall";
+import { HALL_Z0, planWall } from "./hallPlan";
+import { makeLite, Materials } from "./materials";
 import { Post } from "./post";
 import { BayShow } from "./show";
+import { Signage } from "./signage";
+import { Ball } from "./ball";
+import { Dj } from "./dj";
+import { Solids } from "./solids";
+import { ExhibitVideo } from "./video";
 import { Stage } from "./stage";
+import { Tour } from "./tour";
 
 /**
- * The three.js side of /museum-lite: a slice of the Godot museum hall (museum/scripts/) rebuilt
- * as a feasibility spike. This module and everything it imports load with a dynamic import, so
- * three.js is in no other route's bundle.
+ * The three.js museum: the hall of museum/scripts/ (the Godot project) rebuilt on three.js. It
+ * speaks the Godot scene's side of `window.museumBridge`, so the page around it (the overlay, the
+ * details panel, the menu, the music) is the one /museum uses. This module and everything it
+ * imports load with a dynamic import, so three.js is in no other route's bundle.
  */
 
-/** How many exhibits the slice hangs, from the stage end of museum/exhibits.json. */
-const EXHIBIT_COUNT = 4;
-/** CSS px of wheel or swipe that moves one stop along the hall. */
-const PX_PER_STOP = 600;
-/** After this long with no wheel or finger, the camera settles on the nearest stop. */
-const SETTLE_MS = 180;
+/** Phones draw at most this many pixels (main.gd MAX_PIXELS): past it the frame is fill-rate bound. */
+const MOBILE_MAX_PIXELS = 1_400_000;
+/** The share of the loading bar the scene's build takes; compiling the shaders is the rest (main.gd). */
+const BUILD_SHARE = 0.35;
 
 export interface LiteStats {
   /** ms from navigation start to the first frame having been drawn. */
   firstFrameMs: number;
-  /** ms the first draw took: mostly shader compilation. */
+  /** ms the first draw took: what shader compilation is left after the warm-up. */
   firstDrawMs: number;
-  /** ms from navigation start to every picture and surface scan being on screen. */
+  /** ms from navigation start to the surface scans being on the GPU. */
   texturesMs: number;
   /** ms spent building the scene (geometry, materials) before the first draw. */
   buildMs: number;
+  /** ms the shader warm-up took. */
+  compileMs: number;
   frames: number;
   /** The last 240 frame intervals, ms. */
   intervals: number[];
@@ -40,38 +49,43 @@ export interface LiteStats {
   triangles: number;
   /** Beam, pool, flare and laser instances drawn in the last frame. */
   instances: number;
+  /** Tour position: 0 the stage, 1..n the exhibits, n+1 the end. */
   stop: number;
   width: number;
   height: number;
+  /** Every image asked for so far. */
   imageUrls: string[];
+  /** Pictures on the GPU, of `pictures`. */
+  picturesLoaded: number;
+  pictures: number;
 }
 
 export interface LiteOptions {
   canvas: HTMLCanvasElement;
-  song: Song;
+  /** This visit's song (it can change: the menu picks another). */
+  song: () => Song;
   /** Seconds into the song's loop: the page's SongClock. */
   time: () => number;
+  /** The page's side of the conversation, or null to run without a page around it. */
+  bridge: MuseumBridge | null;
   mobile: boolean;
-  reducedMotion: boolean;
   /** Hold the song here (seconds) instead of following the clock: for screenshots and measurements. */
   fixedTime?: number;
-  /** Start at this stop (0 the stage). */
-  startStop?: number;
+  /** Hold this tour position (0 the stage) with no input: for screenshots and measurements. */
+  shot?: number;
   maxPixelRatio: number;
   /** Wait for the GPU at the end of every frame, so `cpu` is the whole cost of a frame. For measuring only: it stalls the page. */
   waitForGpu?: boolean;
 }
 
 export interface LiteHandle {
-  /** Move one stop toward the entrance (1) or the stage (-1). */
-  step(dir: 1 | -1): void;
   dispose(): void;
   stats: LiteStats;
 }
 
 export function createMuseumLite(opts: LiteOptions): LiteHandle {
   const t0 = performance.now();
-  const { canvas, song, mobile } = opts;
+  const { canvas, mobile, bridge } = opts;
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1.3;
@@ -79,27 +93,38 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
   renderer.setClearColor(0x010101, 0);
   renderer.info.autoReset = false;
   const post = Post.supported(renderer) ? new Post(renderer, mobile) : null;
-  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const anisotropy = Math.min(mobile ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
 
-  const shown = exhibits.slice(0, EXHIBIT_COUNT);
-  const plan = planWall(shown.map((x) => x.sizes.map(([w, h]) => w / h)));
+  const plan = planWall(exhibits.map((x) => x.sizes.map(([w, h]) => w / h)));
   const scene = new Scene();
   const camera = new PerspectiveCamera(60, 1, 0.1, 220);
   camera.rotation.order = "YXZ";
   const lite = makeLite();
+  const mats = new Materials(lite, mobile, anisotropy);
   const solids = new Solids();
-  const hall = buildHall(scene, solids, lite, plan, shown.map((x) => x.images), anisotropy);
+  const hall = buildHall(scene, mats, solids, plan, exhibits.map((x) => x.images));
+  const ids = exhibits.map((x) => x.id);
+  const signs = new Signage(scene, mats, solids, plan, ids, mobile);
   const stage = new Stage(scene, solids, mobile);
+  const ball = new Ball(scene, solids, mobile);
+  stage.addScreen(ball.material);
+  const dj = new Dj(scene, lite, solids, stage.djTop, stage.djZ);
   scene.add(solids.build(lite));
   const fx = new Fixtures(scene, mobile);
-  fx.zEnd = plan.zEnd;
+  fx.zEnd = HALL_Z0;
   const show = new BayShow(plan, hall.bays, lite);
+  const tour = new Tour({ canvas, plan, ids, bridge, mobile, shot: opts.shot });
+  /* the scans every surface wears: the hall is not shown until they are in */
+  const scans = mats.settled();
+  const pictures = new PictureLoader(mats, hall.pictures);
+  const video = new ExhibitVideo(hall.bays, ids, Boolean(bridge?.reducedMotion()) || opts.fixedTime !== undefined);
 
   const stats: LiteStats = {
     firstFrameMs: 0,
     firstDrawMs: 0,
     texturesMs: 0,
     buildMs: performance.now() - t0,
+    compileMs: 0,
     frames: 0,
     intervals: [],
     cpu: [],
@@ -109,29 +134,22 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
     stop: 0,
     width: 0,
     height: 0,
-    imageUrls: hall.urls,
+    imageUrls: mats.urls,
+    picturesLoaded: 0,
+    pictures: hall.pictures.length,
   };
-  hall.loaded.then(() => {
-    /* one more frame has to draw them */
-    requestAnimationFrame(() => (stats.texturesMs = performance.now()));
-  });
 
-  /* ---- the camera: a position along the tour, eased toward where the visitor scrolled it */
-  let poses: Pose[] = [];
-  const lastStop = plan.bays.length + 1;
-  let target = clamp(opts.startStop ?? 0, 0, lastStop);
-  let u = target;
-  let inputAt = -Infinity;
-  let dragging = false;
-  const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 60 };
-
+  let cssH = 1;
   const resize = () => {
     const w = Math.max(1, canvas.clientWidth);
     const h = Math.max(1, canvas.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.maxPixelRatio));
+    cssH = h;
+    let ratio = Math.min(window.devicePixelRatio || 1, opts.maxPixelRatio);
+    if (mobile) ratio = Math.min(ratio, Math.sqrt(MOBILE_MAX_PIXELS / (w * h)));
+    renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    poses = stops(plan, camera.aspect);
+    camera.updateProjectionMatrix();
     stats.width = renderer.domElement.width;
     stats.height = renderer.domElement.height;
     post?.setSize(stats.width, stats.height);
@@ -140,60 +158,20 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
   observer.observe(canvas);
   resize();
 
-  const scrollBy = (px: number) => {
-    target = clamp(target + px / PX_PER_STOP, 0, lastStop);
-    inputAt = performance.now();
-  };
-  const step = (dir: 1 | -1) => {
-    target = clamp(Math.round(target) + dir, 0, lastStop);
-    inputAt = -Infinity;
-  };
-  const onWheel = (e: WheelEvent) => {
-    /* pinch-zoom on a trackpad arrives as ctrl+wheel: leave it to the browser */
-    if (e.ctrlKey) return;
-    e.preventDefault();
-    scrollBy(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY);
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const forward = ["ArrowDown", "ArrowRight", "PageDown", " ", "s", "d"].includes(e.key);
-    const back = ["ArrowUp", "ArrowLeft", "PageUp", "w", "a"].includes(e.key);
-    if (e.key === "Home") target = 0;
-    else if (e.key === "End") target = lastStop;
-    else if (forward) step(1);
-    else if (back) step(-1);
-    else return;
-    e.preventDefault();
-  };
-  let lastY = 0;
-  const onDown = (e: PointerEvent) => {
-    dragging = true;
-    lastY = e.clientY;
-    canvas.setPointerCapture(e.pointerId);
-  };
-  const onMove = (e: PointerEvent) => {
-    if (!dragging) return;
-    /* a finger moving up moves on down the hall, as a page would scroll */
-    scrollBy((lastY - e.clientY) * 2);
-    lastY = e.clientY;
-  };
-  const onUp = () => {
-    dragging = false;
-  };
-  canvas.addEventListener("wheel", onWheel, { passive: false });
-  canvas.addEventListener("pointerdown", onDown);
-  canvas.addEventListener("pointermove", onMove);
-  canvas.addEventListener("pointerup", onUp);
-  canvas.addEventListener("pointercancel", onUp);
-  window.addEventListener("keydown", onKey);
-
   /* ---- the frame */
   const beat = makeBeat();
   const pixel = new Uint8Array(4);
   let last = performance.now();
   let raf = 0;
+  let disposed = false;
+  let hiddenAt = 0;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
+    /* off screen or in a hidden tab: a trickle of frames (clock.gd `poll_visible`) */
+    if (bridge && stats.frames > 0 && !bridge.visible()) {
+      if (now - hiddenAt < 250) return;
+      hiddenAt = now;
+    }
     const began = performance.now();
     const dt = Math.min((now - last) / 1000, 0.1);
     if (stats.frames > 0) {
@@ -201,12 +179,11 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
       if (stats.intervals.length > 240) stats.intervals.shift();
     }
     last = now;
+    const song = opts.song();
     refreshBeat(beat, song, opts.fixedTime ?? opts.time(), dt);
 
-    if (!dragging && now - inputAt > SETTLE_MS) target = Math.round(target);
-    u += (target - u) * (1 - Math.exp(-dt * (opts.reducedMotion ? 30 : 4.5)));
-    if (Math.abs(target - u) < 0.0005) u = target;
-    poseAt(poses, u, pose);
+    tour.update(dt, camera.aspect, beat.bar, song.bars, cssH);
+    const pose = tour.pose;
     camera.position.set(pose.x, pose.y, pose.z);
     camera.rotation.set((pose.pitch * Math.PI) / 180, (pose.yaw * Math.PI) / 180, 0);
     if (camera.fov !== pose.fov) {
@@ -214,14 +191,19 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
-    const near = Math.round(u);
-    const focus = near >= 1 && near <= plan.bays.length && Math.abs(u - near) < 0.35 ? near - 1 : -1;
-    stats.stop = near;
+    const focus = tour.focusBay;
+    stats.stop = tour.stop;
+    pictures.update(tour.aheadZ, dt);
+    video.update(focus, dt, !bridge || Boolean(bridge.visible()));
+    stats.picturesLoaded = pictures.loaded;
 
     /* a laser's core is two pixels wide however far away it is */
     fx.begin(camera, beat.t, (4 * Math.tan((pose.fov * Math.PI) / 360)) / stats.height);
     show.update(beat, fx, focus);
     stage.update(beat, fx, pose.x, pose.y, pose.z, plan, focus);
+    ball.update(beat, fx, stage.level);
+    dj.update(beat, song);
+    signs.update(beat, fx, tour.aheadZ, dt);
     stats.instances = fx.flush();
     /* strobes and blinders near the camera light the room (fixtures.gd FLASH_COLOR) */
     const flash = clamp(fx.flashLevel, 0, 1) * 2.4;
@@ -230,8 +212,11 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
 
     const drawStart = stats.frames === 0 ? performance.now() : 0;
     renderer.info.reset();
-    if (post) post.render(scene, camera, now / 1000);
-    else renderer.render(scene, camera);
+    if (post) post.render(scene, camera, now / 1000, tour.fade);
+    else {
+      renderer.render(scene, camera);
+      canvas.style.filter = tour.fade > 0 ? `brightness(${(1 - tour.fade).toFixed(3)})` : "";
+    }
     if (stats.frames === 0 || opts.waitForGpu) {
       /* reading a pixel back waits for the GPU, so this is when the frame really exists */
       const gl = renderer.getContext();
@@ -240,6 +225,9 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
     if (stats.frames === 0) {
       stats.firstDrawMs = performance.now() - drawStart;
       stats.firstFrameMs = performance.now();
+      bridge?.onBuildProgress(1);
+      bridge?.onReady();
+      tour.start();
     }
     stats.frames++;
     stats.cpu.push(performance.now() - began);
@@ -247,26 +235,39 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
     stats.drawCalls = renderer.info.render.calls;
     stats.triangles = renderer.info.render.triangles;
   };
-  raf = requestAnimationFrame(frame);
+
+  /* Compile every shader before the first frame is shown (in parallel where the browser can), and
+     have the surface scans in, so the hall appears whole and does not hitch on its first move. */
+  bridge?.onBuildProgress(BUILD_SHARE);
+  const compileStart = performance.now();
+  const warm = (post ? post.warm(scene, camera) : renderer.compileAsync(scene, camera)).catch(() => undefined);
+  scans.then(() => {
+    stats.texturesMs = performance.now();
+    bridge?.onBuildProgress(BUILD_SHARE + (1 - BUILD_SHARE) * 0.5);
+  });
+  Promise.all([warm, scans]).then(() => {
+    if (disposed) return;
+    stats.compileMs = performance.now() - compileStart;
+    bridge?.onBuildProgress(0.95);
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  });
 
   return {
-    step,
     stats,
     dispose() {
+      disposed = true;
       cancelAnimationFrame(raf);
       observer.disconnect();
-      canvas.removeEventListener("wheel", onWheel);
-      canvas.removeEventListener("pointerdown", onDown);
-      canvas.removeEventListener("pointermove", onMove);
-      canvas.removeEventListener("pointerup", onUp);
-      canvas.removeEventListener("pointercancel", onUp);
-      window.removeEventListener("keydown", onKey);
+      tour.dispose();
+      video.dispose();
       scene.traverse((o) => {
-        const mesh = o as { geometry?: { dispose(): void }; material?: { dispose(): void; map?: { dispose(): void } | null } };
+        const mesh = o as { geometry?: { dispose(): void }; material?: { dispose(): void } };
         mesh.geometry?.dispose();
-        mesh.material?.map?.dispose();
         mesh.material?.dispose();
       });
+      signs.dispose();
+      mats.dispose();
       post?.dispose();
       renderer.dispose();
     },

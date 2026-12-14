@@ -1,6 +1,7 @@
 import { clamp, fposmod, lerp, smoothstep, type Beat } from "./beat";
 import { hash01, type Fixtures } from "./fixtures";
-import type { BayBuild, Lite } from "./hall";
+import type { BayBuild } from "./hall";
+import type { Lite } from "./materials";
 import { clipLen, TRUSS_Y, type Plan } from "./hallPlan";
 
 /**
