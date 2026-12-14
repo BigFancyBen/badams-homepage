@@ -63,7 +63,7 @@ test.describe('museum project details (stub engine)', () => {
     await expect(p.getByRole('heading', { name: 'Middle Fork Rafting Simulator', level: 2 })).toBeVisible();
     await unfold(page);
     await expect(p).toContainText('A co-op rafting game where everyone paddles the same raft.');
-    await expect(p).toContainText('Otters in oversized helmets paddle one raft down a generated Idaho canyon');
+    await expect(p).toContainText('You and your friends are otters in oversized helmets');
     await expect(p).toContainText('Join by code.');
     await expect(p).toContainText('Host-authoritative netcode');
     await expect(p.getByRole('link', { name: /Game page/ })).toHaveAttribute('target', '_blank');

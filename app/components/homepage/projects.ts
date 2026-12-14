@@ -1,7 +1,7 @@
-import type { Shot } from "./ShotGallery";
+import type { Shot } from "./Gallery";
 import type { DiscordMessage } from "./DiscordFeed";
 
-/** The screenshots and copy behind the homepage cards. */
+/** The screenshots and copy behind the homepage's project sections. */
 
 export const PROGNOSTICATOR_SCREENSHOTS = [
   {
@@ -68,6 +68,7 @@ export const PROGNOSTICATOR_SCREENSHOTS = [
 
 export const WAREHOUSE_SCENE = {
   title: "Warehouse",
+  thumb: "/prognosticator/warehouse/thumb.webp",
   description:
     "An endless club generated from code and lit only by DMX. Every load deals new rooms, blacklight halls and outdoor plazas.",
   tags: ["Godot 4", "GDScript", "DMX", "Procedural generation"],
@@ -75,7 +76,6 @@ export const WAREHOUSE_SCENE = {
     {
       src: "/prognosticator/warehouse/01-red-beams-wheel-megastructure.webp",
       video: "/prognosticator/warehouse/loop.mp4",
-      hold: 24000,
       label: "Red plaza",
       caption: "The biggest outdoor area with the whole rig in red, and the giant structures on the horizon.",
       alt: "Red lasers and moving-head beams sweeping across a night plaza, with giant wheel and tower megastructures against a blue dusk.",
@@ -115,6 +115,7 @@ export const WAREHOUSE_SCENE = {
 
 export const MAINSTAGE_SCENE = {
   title: "Main Stage",
+  thumb: "/prognosticator/mainstage/thumb.webp",
   description:
     "One designed festival stage for peak time: a 96 m gate with a toothed wheel turning on the beat clock.",
   tags: ["Godot 4", "Blender", "DMX"],
@@ -122,7 +123,6 @@ export const MAINSTAGE_SCENE = {
     {
       src: "/prognosticator/mainstage/01.webp",
       video: "/prognosticator/mainstage/loop.mp4",
-      hold: 24000,
       label: "The crown",
       caption: "The wheel in the gate, the rig in red over the crowd.",
       alt: "A huge toothed wheel glowing red inside a dark stepped gate, white spotlights along the stage and a crowd below.",
@@ -156,6 +156,7 @@ export const MAINSTAGE_SCENE = {
 
 export const STADIUM_SCENE = {
   title: "Stadium",
+  thumb: "/prognosticator/stadium/thumb.webp",
   description:
     "Washington-Grizzly Stadium in Missoula as a night festival, built from real terrain, aerial imagery and buildings. Lasers fire off the M on Mount Sentinel.",
   tags: ["Godot 4", "GIS data", "DMX"],
@@ -163,7 +164,6 @@ export const STADIUM_SCENE = {
     {
       src: "/prognosticator/stadium/01.webp",
       video: "/prognosticator/stadium/loop.mp4",
-      hold: 32000,
       label: "Stage",
       caption: "Lasers and beams over the field in front of the stage.",
       alt: "White beams and red laser fans crossing above a crowd in front of a red-lit festival stage.",
@@ -197,6 +197,7 @@ export const STADIUM_SCENE = {
 
 export const CATTOWN_SCENE = {
   title: "Cat Town",
+  thumb: "/prognosticator/cattown/thumb.webp",
   description:
     "A PS1-style night town with a cat on autopilot. It rides the bus, chases light pools and plays the decks on the club roof.",
   tags: ["Godot 4", "Blender", "Python", "DMX"],
@@ -204,7 +205,6 @@ export const CATTOWN_SCENE = {
     {
       src: "/prognosticator/cattown/01.webp",
       video: "/prognosticator/cattown/loop.mp4",
-      hold: 32000,
       label: "Night walk",
       caption: "The cat past the laundromat's vending machine.",
       alt: "A ginger low-poly cat walking past a laundromat and a lit vending machine at night.",
@@ -238,6 +238,7 @@ export const CATTOWN_SCENE = {
 
 export const CEILING_SCENE = {
   title: "Ceiling",
+  thumb: "/prognosticator/ceiling/thumb.webp",
   description:
     "For a projector aimed at the ceiling: a hatch opens into a world above the room, and things fly down out of it.",
   tags: ["Godot 4", "Blender", "DMX"],
@@ -245,7 +246,6 @@ export const CEILING_SCENE = {
     {
       src: "/prognosticator/ceiling/01.webp",
       video: "/prognosticator/ceiling/loop.mp4",
-      hold: 31000,
       label: "Space",
       caption: "A saucer drops out of the hatch.",
       alt: "Looking up into a hatch in the ceiling at a starfield, a detailed saucer coming down through it.",
@@ -285,6 +285,8 @@ export const CEILING_SCENE = {
 
 export const N64_SCENE = {
   title: "Super Mario 64 and Mario Kart 64",
+  short: "N64",
+  thumb: "/prognosticator/sm64/thumb.webp",
   description:
     "The games' decompiled PC ports run as libraries inside Godot, under the same 104-light rig. CPU drivers and an autopilot Mario play while the camera cuts on the beat. Bring your own ROM.",
   tags: ["Godot 4", "GDExtension", "C", "DMX"],
@@ -299,7 +301,6 @@ export const N64_SCENE = {
     {
       src: "/prognosticator/mk64/01-luigi-spotlight-sweep.webp",
       video: "/prognosticator/mk64/loop.mp4",
-      hold: 28000,
       label: "Luigi Raceway",
       caption: "CPU drivers racing through Luigi Raceway, Toad's Turnpike and Bowser's Castle at night, with the lights running live.",
       alt: "Luigi Raceway at night, white spotlights sweeping down from a truss onto the track, a kart ahead.",
@@ -331,8 +332,19 @@ export const N64_SCENE = {
   ] satisfies Shot[],
 };
 
-/** The scenes the homepage's visualizer group shows, in order. */
-export const SCENES = [WAREHOUSE_SCENE, MAINSTAGE_SCENE, STADIUM_SCENE, CATTOWN_SCENE, CEILING_SCENE, N64_SCENE];
+export interface Scene {
+  title: string;
+  /** What the scene picker calls it, where the title is too long for a thumbnail. */
+  short?: string;
+  /** A 320 px still for the scene picker. */
+  thumb: string;
+  description: string;
+  tags: string[];
+  shots: Shot[];
+}
+
+/** The scenes the homepage's visualizer section shows, in order. */
+export const SCENES: Scene[] = [WAREHOUSE_SCENE, MAINSTAGE_SCENE, STADIUM_SCENE, CATTOWN_SCENE, CEILING_SCENE, N64_SCENE];
 
 export const TESTQ = {
   title: "testq",
@@ -366,12 +378,6 @@ export const RADIANCE_SCREENSHOTS = [
   { src: "/radiance/settings-stats.webp", label: "System stats", bg: "#080808" },
 ];
 
-export const MTG_SCREENSHOTS = [
-  { src: "/magic/tutor-helper.webp", label: "Tutor Helper", bg: "#1a1a1a" },
-  { src: "/magic/commander.webp", label: "Commander", bg: "#1a1a1a" },
-  { src: "/magic/token-helper.webp", label: "Token Helper", bg: "#1a1a1a" },
-];
-
 export const SCRANDLE_SHOTS: Shot[] = [
   {
     src: "/scrandle/site-01-pick.webp",
@@ -399,169 +405,103 @@ export const SCRANDLE_SHOTS: Shot[] = [
   },
 ];
 
-export const SCRANBOT_MESSAGES: DiscordMessage[] = [
+/** The cards Scranbot posts, in the order a week produces them. */
+export const SCRANBOT_SHOTS: Shot[] = [
   {
-    id: "matchup",
-    timestamp: "09/28/2026 9:00 AM",
-    text: "**Today's matchup**",
-    image: {
-      src: "/scranbot/01-matchup.webp",
-      alt: "Bot card with two numbered food photos side by side, a Detroit-style pizza and fried chicken with fries, each with its name underneath and the matchup number in the corner",
-      width: 800,
-      height: 420,
-    },
-    buttons: ["1", "2"],
+    src: "/scranbot/01-matchup.webp",
+    label: "Matchup",
+    caption: "Each morning the bot posts two plates from the channel. Votes stay hidden.",
+    alt: "Bot card with two numbered food photos side by side, a Detroit-style pizza and fried chicken with fries, each with its name underneath and the matchup number in the corner",
   },
   {
-    id: "result",
-    timestamp: "09/29/2026 9:00 AM",
-    image: {
-      src: "/scranbot/02-result.webp",
-      alt: "Result card: the same two photos with vote shares of 67 and 33 percent, vote counts, and each cook's name, with the winner outlined in green and the loser dimmed",
-      width: 800,
-      height: 420,
-    },
+    src: "/scranbot/02-result.webp",
+    label: "Result",
+    caption: "A day later: the vote split, who cooked each plate, and the winner.",
+    alt: "Result card: the same two photos with vote shares of 67 and 33 percent, vote counts, and each cook's name, with the winner outlined in green and the loser dimmed",
   },
   {
-    id: "ballot",
-    timestamp: "09/30/2026 9:00 AM",
-    text: "**Rank the plates**",
-    image: {
-      src: "/scranbot/03-ballot.webp",
-      alt: "Ranking card with five numbered food photos in a grid under the header Rank the plates",
-      width: 800,
-      height: 531,
-    },
-    buttons: ["1", "2", "3", "4", "5"],
+    src: "/scranbot/03-ballot.webp",
+    label: "Ranking",
+    caption: "A ranking round: five plates to put in order.",
+    alt: "Ranking card with five numbered food photos in a grid under the header Rank the plates",
   },
   {
-    id: "ballot-result",
-    timestamp: "10/01/2026 9:00 AM",
-    image: {
-      src: "/scranbot/04-ballot-result.webp",
-      alt: "The five photos in finishing order, from 1st to 5th, each with its rating change and the number of ballots in the corner",
-      width: 800,
-      height: 531,
-    },
+    src: "/scranbot/04-ballot-result.webp",
+    label: "Ranking result",
+    caption: "The five in finishing order, with each plate's rating change.",
+    alt: "The five photos in finishing order, from 1st to 5th, each with its rating change and the number of ballots in the corner",
   },
   {
-    id: "standings",
-    timestamp: "10/04/2026 6:00 PM",
-    image: {
-      src: "/scranbot/05-standings.webp",
-      alt: "Chef standings card: a ranked table with places gained or lost, a NEW tag, the rating, and the rating change for each cook",
-      width: 800,
-      height: 400,
-    },
+    src: "/scranbot/05-standings.webp",
+    label: "Standings",
+    caption: "Weekly chef standings: places gained or lost, rating and rating change.",
+    alt: "Chef standings card: a ranked table with places gained or lost, a NEW tag, the rating, and the rating change for each cook",
   },
 ];
 
-export const YUT_MESSAGES: DiscordMessage[] = [
-  {
-    id: "morning-post",
-    timestamp: "10/04/2026 8:00 AM",
-    embed: {
-      color: "#c9a227",
-      lines: [
-        "**Act 1 · Week 3 · Day 17** in Lumbridge",
-        "**Did you work out in the last 24 hours?**",
-        "Yesterday: Bramble (verified by Odo), Odo, Tamsin. 3 of 6.",
-        "Week so far: 4 in form, 1 with one to go.",
-        "Quest: Rune Mysteries, supplies 2/3.",
-        "🌿 Bryophyta ██████░░░░░░ 46%. Every check-in takes a swing.",
-        "🎁 Today's spoils: Magpie impling jar (rare) is on the table for every full-value check-in.",
-        "✅ Bramble, Odo · 😴 Marlowe · 3 still to answer",
-      ],
-    },
-    buttons: ["💪 Yes", "😴 No, rest day", "Join the campaign", "📋 My to-do"],
+/** The post Yut Hut opens every day with. */
+export const YUT_POST: DiscordMessage = {
+  id: "morning-post",
+  timestamp: "10/04/2026 8:00 AM",
+  embed: {
+    color: "#c9a227",
+    lines: [
+      "**Act 1 · Week 3 · Day 17** in Lumbridge",
+      "**Did you work out in the last 24 hours?**",
+      "Yesterday: Bramble (verified by Odo), Odo, Tamsin. 3 of 6.",
+      "Week so far: 4 in form, 1 with one to go.",
+      "Quest: Rune Mysteries, supplies 2/3.",
+      "🌿 Bryophyta ██████░░░░░░ 46%. Every check-in takes a swing.",
+      "🎁 Today's spoils: Magpie impling jar (rare) is on the table for every full-value check-in.",
+      "✅ Bramble, Odo · 😴 Marlowe · 3 still to answer",
+    ],
   },
-  {
-    id: "checkin",
-    timestamp: "10/04/2026 8:12 AM",
-    text: "**Bramble** checked in (2nd this week, full value).\n⚔️ 23 hill giants slain (23/40 on task).\n**Strength 54!** **Slayer 58!**",
-    image: {
-      src: "/yut-hut/01-checkin-report.webp",
-      alt: "Old School RuneScape style progress card for a check-in: loot icons, XP gained in seven skills, two level-ups and the current Slayer task",
-      width: 660,
-      height: 722,
-    },
-  },
-  {
-    id: "spoils",
-    timestamp: "10/04/2026 8:13 AM",
-    text: "🎁 **Bramble** opened a magpie impling jar (rare): 2 diamonds, 1 dragonstone, 5 gold rings, 8,200 coins, 3 ruby rings, 4 emeralds. 62.4k gp.",
-    image: {
-      src: "/yut-hut/03-spoils.webp",
-      alt: "Card for a magpie impling jar opened from a check-in spoils pick, with a rare blue frame and the gems, rings and coins inside",
-      width: 660,
-      height: 392,
-    },
-  },
-  {
-    id: "casket",
-    timestamp: "10/04/2026 5:40 PM",
-    text: "**Odo** checked in (1st this week, full value).\n📜 Odo opened a hard casket: **Robin hood hat**!",
-    image: {
-      src: "/yut-hut/04-clue-casket.webp",
-      alt: "Check-in card showing a clue casket, an antique lamp, a Robin hood hat unique and 21.3k coins alongside the session's drops and XP",
-      width: 660,
-      height: 490,
-    },
-  },
-  {
-    id: "level-up",
-    timestamp: "10/04/2026 5:41 PM",
-    text: "**Slayer 60!**",
-    image: {
-      src: "/yut-hut/02-level-up.webp",
-      alt: "RuneScape level-up scroll reading Congratulations, Bramble! Your Slayer level is now 60.",
-      width: 1040,
-      height: 283,
-    },
-  },
-  {
-    id: "sheet",
-    timestamp: "10/04/2026 6:02 PM",
-    image: {
-      src: "/yut-hut/05-character-sheet.webp",
-      alt: "Stats sheet in the RuneScape skills-tab style for Bramble: nine skill levels with progress bars, total level 483, combat 78, Dragon tier frame, form dots and clue progress",
-      width: 900,
-      height: 560,
-    },
-  },
-  {
-    id: "gear",
-    timestamp: "10/04/2026 6:03 PM",
-    text: "✨ **Bramble**'s gear",
-    image: {
-      src: "/yut-hut/07-gear.webp",
-      alt: "Gear card for Bramble showing ten worn slots from a Dragon mace to a Kurask head, 21 of 89 pieces collected, chasing an Abyssal whip",
-      width: 660,
-      height: 624,
-    },
-  },
-  {
-    id: "standings",
-    timestamp: "10/05/2026 8:00 AM",
-    image: {
-      src: "/yut-hut/06-standings.webp",
-      alt: "Week 14 standings table for six players, ranked by combat level with armour tier, form weeks and units",
-      width: 900,
-      height: 500,
-    },
-  },
-];
+  buttons: ["💪 Yes", "😴 No, rest day", "Join the campaign", "📋 My to-do"],
+};
 
-export const OSRS_MESSAGES: DiscordMessage[] = [
+/** The cards Yut Hut posts back. */
+export const YUT_SHOTS: Shot[] = [
   {
-    id: "progress",
-    timestamp: "01/08/2025 9:14 PM",
-    image: { src: "/osrsprogs/progresspic.webp", alt: "OSRS progress report", width: 330, height: 285 },
+    src: "/yut-hut/01-checkin-report.webp",
+    label: "Check-in",
+    caption: "A check-in becomes a Slayer session: kills on task, loot, XP and any level-ups.",
+    alt: "Old School RuneScape style progress card for a check-in: loot icons, XP gained in seven skills, two level-ups and the current Slayer task",
   },
   {
-    id: "collection-log",
-    timestamp: "10/14/2025 11:11 PM",
-    image: { src: "/osrsprogs/collectionlog.webp", alt: "OSRS collection log", width: 396, height: 221 },
+    src: "/yut-hut/03-spoils.webp",
+    label: "Spoils",
+    caption: "A full-value check-in opens the day's spoils. Here, a rare magpie impling jar worth 62.4k.",
+    alt: "Card for a magpie impling jar opened from a check-in spoils pick, with a rare blue frame and the gems, rings and coins inside",
+  },
+  {
+    src: "/yut-hut/04-clue-casket.webp",
+    label: "Clue casket",
+    caption: "Clue scrolls end in a casket. This hard one held a Robin hood hat.",
+    alt: "Check-in card showing a clue casket, an antique lamp, a Robin hood hat unique and 21.3k coins alongside the session's drops and XP",
+  },
+  {
+    src: "/yut-hut/02-level-up.webp",
+    label: "Level-up",
+    caption: "Level-ups get the game's own scroll.",
+    alt: "RuneScape level-up scroll reading Congratulations, Bramble! Your Slayer level is now 60.",
+  },
+  {
+    src: "/yut-hut/05-character-sheet.webp",
+    label: "Stats",
+    caption: "A skills-tab sheet for each player: levels, combat level, armour tier and clue progress.",
+    alt: "Stats sheet in the RuneScape skills-tab style for Bramble: nine skill levels with progress bars, total level 483, combat 78, Dragon tier frame, form dots and clue progress",
+  },
+  {
+    src: "/yut-hut/07-gear.webp",
+    label: "Gear",
+    caption: "What a player wears, how much of the set they've collected and the drop they're chasing.",
+    alt: "Gear card for Bramble showing ten worn slots from a Dragon mace to a Kurask head, 21 of 89 pieces collected, chasing an Abyssal whip",
+  },
+  {
+    src: "/yut-hut/06-standings.webp",
+    label: "Standings",
+    caption: "Weekly standings, ranked by combat level.",
+    alt: "Week 14 standings table for six players, ranked by combat level with armour tier, form weeks and units",
   },
 ];
 
@@ -570,9 +510,9 @@ export const MFRS = {
   title: "Middle Fork Rafting Simulator",
   tagline: "A co-op rafting game where everyone paddles the same raft.",
   description:
-    "Otters in oversized helmets paddle one raft down a generated Idaho canyon to deliver cargo. Godot, with host-authoritative netcode and river physics.",
+    "You and your friends are otters in oversized helmets, hired to get a wedding cake, a beehive or a piano down a generated Idaho canyon in one piece. Built in Godot, with host-authoritative netcode and its own river physics.",
   features: [
-    { label: "Jobs", text: "Deliver a wedding cake, a beehive or a piano. Hit a rock and the cake loses a tier." },
+    { label: "Fragile cargo", text: "Every job is something that shouldn't be on a raft. Hit a rock and the cake loses a tier." },
     { label: "Join by code", text: "A three-word code drops a friend into a trip already on the water." },
     { label: "Real rapids", text: "Seeded canyons with rocks that pin, holes that trap and waves that launch." },
     { label: "Rescues", text: "Throw bags and ropes for swimmers and pinned rafts." },
@@ -608,7 +548,6 @@ export const OATHKEEP = {
     {
       src: "/oathkeep/01-unlit-hall.webp",
       video: "/oathkeep/unlit-hall.mp4",
-      hold: 13700,
       label: "The Unlit Hall",
       caption: "A Court of Bones skeleton army fighting the final zone's boss.",
       alt: "A swarm of skeleton minions surrounds the Unlit Hall's boss on a purple stone arena, huge damage numbers bursting over them, until the Victory card appears.",
@@ -663,8 +602,8 @@ export const OATHKEEP = {
 };
 
 /**
- * One paragraph per project. The homepage cards render these and /llms.txt
- * lists them, so a crawler that never runs the carousels reads the same copy.
+ * One paragraph per project. The homepage renders these and /llms.txt lists
+ * them, so a crawler reads the same copy a visitor does.
  */
 export const SUMMARIES = {
   prognosticator:
@@ -696,8 +635,8 @@ export const SUMMARIES = {
 };
 
 /**
- * The titles, tags, links and group copy that BentoGrid used to carry inline. The grid renders
- * these and the museum's details panel (museum/projectDetails.ts) reads the same objects.
+ * Titles, tags and links. The homepage renders these and the museum's details panel
+ * (museum/projectDetails.ts) reads the same objects.
  */
 export const PROGNOSTICATOR_CARD = {
   title: "Prognosticator",
@@ -711,9 +650,9 @@ export const HOBBIT_HOUSE = {
 };
 
 export const VISUALIZER_SCENES = {
-  title: "Prognosticator: visualizer scenes",
+  title: "Visualizer scenes",
   description:
-    "Prognosticator's beat grid and DMX output drive scenes I built in Godot, so one light show plays in every venue.",
+    "Godot scenes wired to Prognosticator's beat grid and DMX output. The show that runs my real lights runs the virtual ones, so the same set plays in every venue.",
 };
 
 export const MFRS_LINKS = {
@@ -726,6 +665,10 @@ export const TESTQ_LINK = { label: "Source on GitHub", href: TESTQ.repoUrl };
 export const SCRANDLE = {
   title: "Scrandle",
   href: "/scrandle/play",
+  links: [
+    { label: "Play this week's round", href: "/scrandle/play" },
+    { label: "Build plan", href: "/scrandle" },
+  ],
   tags: ["Next.js", "TypeScript", "Tailwind", "Cloudflare R2"],
 };
 
@@ -772,4 +715,119 @@ export const DOTA_RANDOMIZER = {
 export const IRLSCAPE = {
   title: "IRLScape",
   href: "https://www.youtube.com/watch?v=gCofVhR5HUQ",
+};
+
+/** The line under the name at the top of the homepage. */
+export const INTRO =
+  "Things I've built that weren't my job: two Godot games, a DJ rig that runs the lights and the visuals, a few Discord bots and some web apps.";
+
+export interface SmallProject {
+  /** Anchor for /#id links. */
+  id: string;
+  title: string;
+  description: string;
+  href?: string;
+  linkLabel?: string;
+  tags: string[];
+  image: { src: string; alt: string; width: number; height: number };
+}
+
+/** The projects that need a picture and a sentence, not a section. */
+export const SMALL_PROJECTS: SmallProject[] = [
+  {
+    id: "commander",
+    ...MTG_GROUP.apps[0],
+    linkLabel: "Open the scorekeeper",
+    tags: MTG_GROUP.tags,
+    image: {
+      src: "/magic/commander.webp",
+      alt: "The Commander scorekeeper: four players' life totals in a two-by-two grid, each with plus and minus buttons",
+      width: 960,
+      height: 720,
+    },
+  },
+  {
+    id: "tutor-helper",
+    ...MTG_GROUP.apps[1],
+    linkLabel: "Open Tutor Helper",
+    tags: MTG_GROUP.tags,
+    image: {
+      src: "/magic/tutor-helper.webp",
+      alt: "Tutor Helper filtered to four-mana creatures: nine of a deck's hundred cards, shown as card art",
+      width: 960,
+      height: 720,
+    },
+  },
+  {
+    id: "token-helper",
+    ...MTG_GROUP.apps[2],
+    linkLabel: "Open Token Helper",
+    tags: MTG_GROUP.tags,
+    image: {
+      src: "/magic/token-helper.webp",
+      alt: "Token Helper showing a deck's tokens as a grid of card art, with buttons to add counters and buff them all",
+      width: 960,
+      height: 720,
+    },
+  },
+  {
+    id: "floatwise",
+    title: FLOATWISE.title,
+    description: SUMMARIES.floatwise,
+    href: FLOATWISE.href,
+    linkLabel: "Open FloatWise",
+    tags: FLOATWISE.tags,
+    image: {
+      src: "/floatwise/forecast.webp",
+      alt: "FloatWise forecast table with hourly temperature, wind, and precipitation for eight Yellowstone River towns, plus the live river flow",
+      width: 1280,
+      height: 720,
+    },
+  },
+  {
+    id: "dota-randomizer",
+    title: DOTA_RANDOMIZER.title,
+    description: SUMMARIES.dotaRandomizer,
+    href: DOTA_RANDOMIZER.href,
+    linkLabel: "Spin the wheels",
+    tags: DOTA_RANDOMIZER.tags,
+    image: {
+      src: "/dota-randomizer/wheels.webp",
+      alt: "Dota 2 Randomizer showing the hero and item wheels with Phantom Lancer and Urn of Shadows selected",
+      width: 1280,
+      height: 720,
+    },
+  },
+  {
+    id: "irlscape",
+    title: IRLSCAPE.title,
+    description: SUMMARIES.irlscape,
+    href: IRLSCAPE.href,
+    linkLabel: "Watch on YouTube",
+    tags: [],
+    image: { src: "/irlscape/thumbnail.webp", alt: "IRLScape YouTube video thumbnail", width: 1280, height: 720 },
+  },
+  {
+    id: "osrs-progress",
+    title: "OSRS Progress Generator",
+    description: SUMMARIES.osrsProgress,
+    tags: [],
+    image: { src: "/osrsprogs/progresspic.webp", alt: "OSRS progress report", width: 330, height: 285 },
+  },
+];
+
+/** This site's other form: the Godot museum at /museum. */
+export const MUSEUM = {
+  title: "The museum",
+  tagline: "This site as a building you can walk through.",
+  description:
+    "One long Godot hall with every project hung on the gallery wall and a festival stage at the far end, its lights cued to five original house tracks. It runs in the browser on WebGL 2.",
+  href: "/museum",
+  tags: ["Godot 4", "GDScript", "WebAssembly", "Cloudflare R2"],
+  image: {
+    src: "/museum/poster-landscape.webp",
+    alt: "A dark stage under an arch of red lights, a DJ in front of an LED wall and a mirror ball, and a neon sign reading benadams.dev",
+    width: 1920,
+    height: 1080,
+  },
 };

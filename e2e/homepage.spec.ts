@@ -4,70 +4,127 @@ import { join } from 'node:path';
 
 const FRAMES = process.env.MUSEUM_FRAMES_DIR ?? 'test-results/frames';
 
-/* The homepage: the original hero, then a full-screen poster that links to the game, then the catalogue. */
+const SECTIONS = ['mfrs', 'oathkeep', 'prognosticator', 'warehouse', 'testq', 'scrandle', 'scranbot', 'yut-hut', 'hobbit-house', 'more', 'museum'];
+
+/* The homepage: a name, a line, an index of the projects, and the projects themselves. */
 test.describe('homepage', () => {
-  test('hero first (the h1), then the game section, then the catalogue', async ({ page }) => {
+  test('the first project is on the first screen, under the one h1', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('benadams.dev');
-    const order = await page.evaluate(() => {
-      const top = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().top + window.scrollY;
-      return [top('h1'), top('section#game'), top('#catalogue')];
-    });
-    expect(order[0]).toBeLessThan(order[1]);
-    expect(order[1]).toBeLessThan(order[2]);
-    await expect(page.locator('#oathkeep')).toBeAttached();
-    await expect(page.getByRole('link', { name: 'Resume' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ben Adams');
+    const first = page.getByRole('heading', { level: 2 }).first();
+    await expect(first).toHaveText('Middle Fork Rafting Simulator');
+    await expect(first).toBeInViewport();
+    /* ...and so is its picture, at least in part. */
+    await expect(page.locator('#mfrs img').first()).toBeInViewport();
   });
 
-  test('the game section is full bleed, with an Experience my portfolio link to /museum and no engine', async ({ page }) => {
-    const requested: string[] = [];
+  test('the index links to every section, in page order', async ({ page }) => {
+    await page.goto('/');
+    const hrefs = await page.getByRole('navigation', { name: 'Projects' }).getByRole('link').evaluateAll((links) =>
+      links.map((a) => a.getAttribute('href')),
+    );
+    expect(hrefs).toEqual(SECTIONS.map((id) => `#${id}`));
+    const tops = await page.evaluate(
+      (ids) => ids.map((id) => document.getElementById(id)!.getBoundingClientRect().top + window.scrollY),
+      SECTIONS,
+    );
+    expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+    /* The small projects keep anchors of their own. */
+    for (const id of ['commander', 'tutor-helper', 'token-helper', 'floatwise', 'dota-randomizer', 'irlscape', 'osrs-progress']) {
+      await expect(page.locator(`#more #${id}`)).toBeAttached();
+    }
+  });
+
+  test('an index link jumps to its section and is marked as the current one', async ({ page }) => {
+    await page.goto('/');
+    const link = page.getByRole('navigation', { name: 'Projects' }).getByRole('link', { name: 'Yut Hut' });
+    await link.click();
+    await expect(page).toHaveURL(/#yut-hut$/);
+    await expect(page.getByRole('heading', { name: 'Yut Hut', level: 2 })).toBeInViewport();
+    await expect(link).toHaveAttribute('aria-current', 'location');
+    /* The index is still on screen from deep in the page. */
+    await expect(link).toBeInViewport();
+  });
+
+  test('nothing is wider than the screen', async ({ page }) => {
+    await page.goto('/');
+    for (const id of SECTIONS) {
+      await page.evaluate((i) => document.getElementById(i)!.scrollIntoView(), id);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test('loads no game, and only the media that is on screen', async ({ page }) => {
+    const engine: string[] = [];
+    const loops: string[] = [];
     page.on('request', (r) => {
-      if (/\/museum\/[0-9a-f]+\/museum\.|\/songs\/[\w-]+\.mp3/.test(r.url())) requested.push(r.url());
+      if (/\/museum\/[0-9a-f]+\/museum\.|\/songs\/[\w-]+\.mp3/.test(r.url())) engine.push(r.url());
+      if (r.url().endsWith('.mp4')) loops.push(new URL(r.url()).pathname);
     });
     await page.goto('/');
-    const section = page.locator('section#game');
-    const link = section.getByRole('link', { name: 'Experience my portfolio' });
-    await expect(link).toHaveAttribute('href', '/museum');
-    await expect(section).toContainText(/About \d+ MB download/);
-    /* A subline says what the click gets you. */
-    await expect(section).toContainText('Walk through every project in a 3D museum.');
-    /* ...and the plain version is just below. */
-    await expect(section.getByRole('link', { name: /Prefer the boring version\? Keep scrolling/ })).toHaveAttribute('href', '#catalogue');
-    await expect(section.locator('p', { hasText: 'Ben Adams' })).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    expect(engine).toEqual([]);
     await expect(page.locator('canvas')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /music/i })).toHaveCount(0);
-    const box = (await section.boundingBox())!;
-    const vp = page.viewportSize()!;
-    expect(box.width).toBeGreaterThanOrEqual(vp.width - 1);
-    expect(Math.abs(box.height - vp.height)).toBeLessThanOrEqual(120);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    const lb = (await link.boundingBox())!;
-    expect(lb.height).toBeGreaterThanOrEqual(44);
-    await page.waitForTimeout(1000);
-    expect(requested).toEqual([]);
+    /* One loop at most: the first project's. */
+    expect(loops.filter((p) => p !== '/mfrs/loop.mp4')).toEqual([]);
+    /* A gallery holds one still until somebody touches it. */
+    await expect(page.locator('#mfrs img')).toHaveCount(1);
+    await expect(page.locator('#prognosticator img')).toHaveCount(1);
   });
 
-  test('screenshots of the hero and the game section, and the scroll arrow reaches the section', async ({ page }, info) => {
-    mkdirSync(FRAMES, { recursive: true });
+  test('a gallery chip swaps the picture and its caption, and the arrows step through', async ({ page }) => {
     await page.goto('/');
-    await page.waitForTimeout(3000);
-    await page.screenshot({ path: join(FRAMES, `${info.project.name}-home-hero.png`) });
-    await page.evaluate(() => document.getElementById('game')!.scrollIntoView());
-    await page.waitForTimeout(800);
-    await page.screenshot({ path: join(FRAMES, `${info.project.name}-home-game.png`) });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(500);
-    await page.locator('svg.text-gray-400').locator('xpath=..').click();
-    await expect.poll(() => page.evaluate(() => document.getElementById('game')!.getBoundingClientRect().top), { timeout: 5000 }).toBeLessThan(5);
+    const section = page.locator('#mfrs');
+    await expect(section.getByText('A full raft squeezing past a rock')).toBeVisible();
+    const chip = section.getByRole('button', { name: 'Trip board' });
+    await chip.click();
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    await expect(section.getByRole('img', { name: /The trip board listing the day's jobs/ })).toBeVisible();
+    await expect(section.getByText('Pick a job, see who\'s in the crew')).toBeVisible();
+    await section.getByRole('button', { name: 'Next' }).click();
+    await expect(section.getByRole('button', { name: 'Rope rescue' })).toHaveAttribute('aria-pressed', 'true');
+    await section.getByRole('button', { name: 'Previous' }).click();
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    /* A loop can be stopped. */
+    await section.getByRole('button', { name: 'On the water' }).click();
+    await section.getByRole('button', { name: 'Pause video' }).click();
+    await expect(section.locator('video')).toHaveCount(0);
+    await expect(section.getByRole('button', { name: 'Play video' })).toBeVisible();
   });
 
-  test('the Experience my portfolio link opens /museum', async ({ page }) => {
+  test('the scene picker shows one scene at a time', async ({ page }) => {
+    await page.goto('/');
+    const section = page.locator('#warehouse');
+    await expect(section.getByRole('heading', { name: 'Warehouse', level: 3 })).toBeVisible();
+    const stadium = section.getByRole('button', { name: 'Stadium' });
+    await stadium.click();
+    await expect(stadium).toHaveAttribute('aria-pressed', 'true');
+    await expect(section.getByRole('heading', { name: 'Stadium', level: 3 })).toBeVisible();
+    await expect(section.getByText('Washington-Grizzly Stadium in Missoula')).toBeVisible();
+    await expect(section.getByRole('heading', { name: 'Warehouse', level: 3 })).toBeHidden();
+    await expect(section.getByRole('button', { name: 'The M' })).toBeVisible();
+  });
+
+  test('the museum is the last project, and its link opens /museum', async ({ page }) => {
     await page.route('**/museum/*/museum.*', (route) => route.fulfill({ status: 404, body: 'nope' }));
     await page.goto('/');
-    await page.locator('section#game').getByRole('link', { name: 'Experience my portfolio' }).click();
+    const section = page.locator('#museum');
+    await expect(section).toContainText(/The download is about \d+ MB\./);
+    const link = section.getByRole('link', { name: 'Enter the museum' });
+    await expect(link).toHaveAttribute('href', '/museum');
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await link.click();
     await expect(page).toHaveURL(/\/museum$/);
     await expect(page.locator('section#museum')).toBeVisible();
+  });
+
+  test('screenshots of the top of the page and of the whole of it', async ({ page }, info) => {
+    mkdirSync(FRAMES, { recursive: true });
+    await page.goto('/');
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: join(FRAMES, `${info.project.name}-home-top.png`) });
+    await page.screenshot({ path: join(FRAMES, `${info.project.name}-home-full.png`), fullPage: true });
   });
 
   test('the museum is not in the sitemap', async ({ request }) => {
