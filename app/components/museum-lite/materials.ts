@@ -109,7 +109,7 @@ export class Materials {
   constructor(
     readonly lite: Lite,
     private mobile: boolean,
-    private anisotropy: number,
+    readonly anisotropy: number,
   ) {}
 
   /** Resolves when everything requested so far is on the GPU (or failed to load). */

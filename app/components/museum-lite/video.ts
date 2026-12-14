@@ -1,5 +1,4 @@
 import { LinearFilter, VideoTexture } from "three";
-import { MUSEUM_VIDEOS } from "../museum/constants";
 import type { BayBuild } from "./hall";
 
 /**
@@ -9,16 +8,10 @@ import type { BayBuild } from "./hall";
  * moves on. Reduced motion: no videos. A page hidden or scrolled away pauses it.
  *
  * The Godot build needs Theora files from the CDN, which browsers no longer play. Here the browser
- * decodes, so the loops are the homepage's own mp4s, cropped in the shader to fill the frame.
+ * decodes, so the loops are the homepage's own mp4s (the lead picture's `video` in homepage/projects.ts), cropped
+ * in the shader to fill the frame.
  */
 
-/** Exhibit id to its loop on this site (the sources scripts/museum-videos.mjs transcodes: keep the two in step). */
-const CLIPS: Record<string, string> = {
-  mfrs: "/mfrs/loop.mp4",
-  oathkeep: "/oathkeep/unlit-hall.mp4",
-  prognosticator: "/prognosticator/stadium/loop.mp4",
-  warehouse: "/prognosticator/warehouse/loop.mp4",
-};
 /** Seconds for the crossfade either way. */
 const FADE = 0.45;
 
@@ -33,10 +26,11 @@ export class ExhibitVideo {
 
   constructor(
     private bays: BayBuild[],
-    ids: string[],
+    /** Per exhibit, its loop or "". */
+    urls: string[],
     reduced: boolean,
   ) {
-    this.urls = ids.map((id) => (!reduced && MUSEUM_VIDEOS.includes(id) ? (CLIPS[id] ?? "") : ""));
+    this.urls = urls.map((url) => (reduced ? "" : url));
     if (!this.urls.some(Boolean)) return;
     const el = document.createElement("video");
     el.muted = true;

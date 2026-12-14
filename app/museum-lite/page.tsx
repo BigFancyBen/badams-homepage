@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { sizedExhibits } from "../components/museum-lite/exhibitSizes";
 import { MuseumLite } from "../components/museum-lite/MuseumLite";
 
 /* The museum of /museum drawn with three.js instead of the Godot export (see MuseumLite.tsx).
@@ -18,7 +19,7 @@ export default function MuseumLitePage() {
   return (
     <main className="bg-[#06070a]">
       <h1 className="sr-only">Ben Adams: game version</h1>
-      <MuseumLite />
+      <MuseumLite exhibits={sizedExhibits()} />
     </main>
   );
 }

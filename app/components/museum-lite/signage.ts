@@ -1,4 +1,5 @@
 import {
+  CanvasTexture,
   CustomBlending,
   DataTexture,
   DoubleSide,
@@ -30,6 +31,7 @@ import { hash01, type Fixtures } from "./fixtures";
 import { archAo, plaqueFrame } from "./hall";
 import { HALF_W, MQ_Z, ST_Z0, WALL_H, type Plan } from "./hallPlan";
 import { srgb, type Materials, type PbrOptions } from "./materials";
+import { plaqueMask } from "./plaque";
 import { bulbShader, haloShader, neonFaceShader, neonGlowShader, neonShader, plateShader } from "./signShaders";
 import { SURFACES, type Solids } from "./solids";
 
@@ -67,7 +69,7 @@ const ST_Y1 = 1.05;
 const ST_QUAD_H = 1.2;
 const ST_CY = (ST_Y0 + ST_Y1) / 2;
 
-/** How far from the camera (metres along the hall) a plaque's text is fetched. */
+/** How far from the camera (metres along the hall) a plaque's text is drawn. */
 const PLAQUE_REACH = 22;
 
 /** sign_mesh.gd `ring`: a rectangular ring of outer half-extents (hw, hh) facing +z; the profile is (inset from the outer edge, z), from the outside inwards. */
@@ -171,7 +173,7 @@ interface Chase {
 
 interface Plaque {
   z: number;
-  url: string;
+  title: string;
   state: 0 | 1 | 2;
   mask: IUniform<Texture | null>;
   shown: IUniform<number>;
@@ -185,6 +187,7 @@ export class Signage {
   private flicker = -1;
   private plaques: Plaque[] = [];
   private loading = 0;
+  private disposed = false;
   private noise: DataTexture;
 
   constructor(
@@ -192,7 +195,8 @@ export class Signage {
     private mats: Materials,
     solids: Solids,
     plan: Plan,
-    ids: string[],
+    /** Each exhibit's title, in walking order: what its plaque is engraved with. */
+    titles: string[],
     mobile: boolean,
   ) {
     const sdf = mats.image("/museum-lite/sign-sdf.webp", false, false, false);
@@ -226,7 +230,7 @@ export class Signage {
     };
     const box = (name: string, sx: number, sy: number, sz: number, x: number, y: number, z: number) => mb(name).bevelBox([x, y, z], [sx, sy, sz], Math.min(0.012, Math.min(sx, sy, sz) * 0.2));
 
-    this.buildPlaques(scene, plan, ids, mb("plaque_brass"));
+    this.buildPlaques(scene, plan, titles, mb("plaque_brass"));
     this.buildMarquee(scene, box, mb, mobile);
     this.buildStageSign(scene, solids);
 
@@ -240,14 +244,14 @@ export class Signage {
 
   /* ---------------------------------------------------------------- plaques */
 
-  private buildPlaques(scene: Scene, plan: Plan, ids: string[], brass: ArchMesh): void {
+  private buildPlaques(scene: Scene, plan: Plan, titles: string[], brass: ArchMesh): void {
     const quad = new PlaneGeometry(2.64, 1.09);
     const alb = this.mats.scan("brass", true);
     const rgh = this.mats.scan("brass-rough", false);
     const lift = new Matrix4().makeTranslation(0, 0.575, 0.016);
     plan.bays.forEach((bay, b) => {
       const xf = plaqueFrame(bay.z).multiply(lift);
-      const p: Plaque = { z: bay.z, url: `/museum-lite/plaques/${ids[b]}.webp`, state: 0, mask: { value: null }, shown: { value: 0 } };
+      const p: Plaque = { z: bay.z, title: titles[b] ?? "", state: 0, mask: { value: null }, shown: { value: 0 } };
       const mat = new ShaderMaterial({
         ...plateShader,
         uniforms: {
@@ -510,7 +514,7 @@ export class Signage {
     this.loadPlaques(camZ, dt);
   }
 
-  /** Fetch the plaques' text near the camera, nearest first, one at a time; each fades in. */
+  /** Draw the plaques' text near the camera, nearest first, one at a time; each fades in. */
   private loadPlaques(camZ: number, dt: number): void {
     let best: Plaque | null = null;
     for (const p of this.plaques) {
@@ -522,15 +526,21 @@ export class Signage {
     const p = best;
     p.state = 1;
     this.loading++;
-    const tex = this.mats.image(p.url, false, false, false);
-    this.mats.settled().then(() => {
+    void plaqueMask(p.title).then((canvas) => {
+      this.loading--;
+      if (this.disposed) return;
+      /* top row at v = 0, as the plate's UVs have it */
+      const tex = new CanvasTexture(canvas);
+      tex.flipY = false;
+      tex.anisotropy = this.mats.anisotropy;
       p.mask.value = tex;
       p.state = 2;
-      this.loading--;
     });
   }
 
   dispose(): void {
+    this.disposed = true;
+    for (const p of this.plaques) p.mask.value?.dispose();
     this.noise.dispose();
   }
 }

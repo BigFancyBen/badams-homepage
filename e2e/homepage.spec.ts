@@ -4,29 +4,33 @@ import { join } from 'node:path';
 
 const FRAMES = process.env.MUSEUM_FRAMES_DIR ?? 'test-results/frames';
 
-const SECTIONS = ['museum', 'mfrs', 'prognosticator', 'warehouse', 'testq', 'scrandle', 'scranbot', 'yut-hut', 'hobbit-house', 'more', 'oathkeep'];
+const SECTIONS = ['mfrs', 'prognosticator', 'warehouse', 'testq', 'scrandle', 'scranbot', 'yut-hut', 'hobbit-house', 'more', 'oathkeep'];
 
-/* The homepage: the original hero, then the way into the museum, then the projects, beside an index of them. */
+/* The homepage: the original hero, then the museum running full screen, then the projects, beside an index of them. */
 test.describe('homepage', () => {
-  test('hero first (the one h1), then the museum entry, and the scroll arrow reaches it', async ({ page }) => {
+  test('hero first (the one h1), then the museum full screen, and the scroll arrow reaches it', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('benadams.dev');
     await expect(page.getByText("(that weren't my job)")).toBeVisible();
-    /* The hero fills the first screen, and the museum entry follows it directly. */
-    const [h1, projects, viewport] = await page.evaluate(() => [
+    /* The hero fills the first screen, the museum the second, and the projects follow. */
+    const [h1, game, gameHeight, projects, viewport] = await page.evaluate(() => [
       document.querySelector('h1')!.getBoundingClientRect().top,
+      document.getElementById('museum')!.getBoundingClientRect().top,
+      document.getElementById('museum')!.getBoundingClientRect().height,
       document.getElementById('projects')!.getBoundingClientRect().top,
       window.innerHeight,
     ]);
     expect(h1).toBeLessThan(viewport);
-    expect(projects).toBeGreaterThanOrEqual(viewport - 1);
-    await expect(page.locator('#projects').getByRole('heading', { level: 2 }).first()).toHaveText('The museum');
+    expect(game).toBeGreaterThanOrEqual(viewport - 1);
+    expect(gameHeight).toBeGreaterThanOrEqual(viewport - 120);
+    expect(projects).toBeGreaterThanOrEqual(game + gameHeight - 1);
+    await expect(page.locator('#projects').getByRole('heading', { level: 2 })).not.toContainText(['The museum']);
     await page.locator('svg.text-gray-400').locator('xpath=..').click();
     await expect
-      .poll(() => page.evaluate(() => document.getElementById('projects')!.getBoundingClientRect().top), { timeout: 5000 })
+      .poll(() => page.evaluate(() => Math.abs(document.getElementById('museum')!.getBoundingClientRect().top)), { timeout: 5000 })
       .toBeLessThan(5);
-    await expect(page.getByRole('heading', { name: 'The museum', level: 2 })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Experience my portfolio' })).toBeInViewport();
   });
 
   test('the index links to every section, in page order', async ({ page }) => {
@@ -67,7 +71,7 @@ test.describe('homepage', () => {
     }
   });
 
-  test('loads no game, and only the media that is on screen', async ({ page }) => {
+  test('loads no Godot engine and no song, and only the media that is on screen', async ({ page }) => {
     const engine: string[] = [];
     const loops: string[] = [];
     page.on('request', (r) => {
@@ -77,7 +81,9 @@ test.describe('homepage', () => {
     await page.goto('/');
     await page.waitForTimeout(1500);
     expect(engine).toEqual([]);
-    await expect(page.locator('canvas')).toHaveCount(0);
+    /* the one canvas is the museum's own, which the page scrolls past */
+    await expect(page.locator('canvas')).toHaveCount(1);
+    await expect(page.locator('#museum canvas')).toHaveCSS('pointer-events', 'none');
     /* No loop until its project is on screen: the hero has the first screen to itself. */
     expect(loops).toEqual([]);
     await page.evaluate(() => document.getElementById('mfrs')!.scrollIntoView());
@@ -131,17 +137,31 @@ test.describe('homepage', () => {
     await expect(section.getByRole('button', { name: 'The M' })).toBeVisible();
   });
 
-  test('the museum entry is the first thing after the hero, and its link opens /museum', async ({ page }) => {
-    await page.route('**/museum/*/museum.*', (route) => route.fulfill({ status: 404, body: 'nope' }));
+  test('the museum section scrolls with the page, and its button turns it into the museum in place', async ({ page, isMobile }) => {
+    test.setTimeout(180_000);
     await page.goto('/');
     const section = page.locator('#museum');
-    await expect(section).toContainText(/The download is about \d+ MB\./);
-    const link = section.getByRole('link', { name: 'Enter the museum' });
-    await expect(link).toHaveAttribute('href', '/museum');
-    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await link.click();
-    await expect(page).toHaveURL(/\/museum$/);
-    await expect(page.locator('section#museum')).toBeVisible();
+    await section.scrollIntoViewIfNeeded();
+    if (!isMobile) {
+      /* the wheel over the running scene is the page's */
+      const before = await page.evaluate(() => window.scrollY);
+      await page.mouse.move(300, 300);
+      await page.mouse.wheel(0, 400);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 200);
+    }
+    const button = section.getByRole('button', { name: 'Experience my portfolio' });
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await button.click();
+    /* no navigation: the section takes the screen and the page holds still under it */
+    await expect(section.getByRole('button', { name: 'Close the museum' })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    expect(Math.abs(await section.evaluate((el) => el.getBoundingClientRect().top))).toBeLessThan(2);
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
+    await expect(section.getByRole('button', { name: 'Browse projects' })).toBeVisible({ timeout: 120_000 });
+    await section.getByRole('button', { name: 'Close the museum' }).click();
+    await expect(section.getByRole('button', { name: 'Experience my portfolio' })).toBeVisible();
+    await expect(section.getByRole('button', { name: 'Browse projects' })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('');
   });
 
   test('screenshots of the hero, the first project and the whole page', async ({ page }, info) => {

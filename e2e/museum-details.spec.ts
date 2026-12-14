@@ -64,7 +64,8 @@ test.describe('museum project details (stub engine)', () => {
     await unfold(page);
     await expect(p).toContainText('A co-op rafting game where everyone paddles the same raft.');
     await expect(p).toContainText('You and your friends are otters in oversized helmets');
-    await expect(p).toContainText('Join by code.');
+    /* Only what the homepage's section shows: it has no feature list, so neither has the panel. */
+    await expect(p).not.toContainText('Join by code.');
     await expect(p).toContainText('Host-authoritative netcode');
     await expect(p.getByRole('link', { name: /Game page/ })).toHaveAttribute('target', '_blank');
     await expect(p.getByRole('link', { name: /itch\.io/ })).toHaveCount(0);
@@ -79,7 +80,7 @@ test.describe('museum project details (stub engine)', () => {
       mfrs: 'Middle Fork Rafting Simulator',
       oathkeep: 'Oathkeep',
       prognosticator: 'Prognosticator',
-      warehouse: 'Warehouse',
+      warehouse: 'Visualizer scenes',
       'hobbit-house': 'hobbit.house',
       testq: 'testq',
       scrandle: 'Scrandle',
@@ -226,7 +227,7 @@ test.describe('museum project details (stub engine)', () => {
     await focus(page, 'magic');
     await expect(panel(page).getByRole('heading', { level: 2 })).toBeVisible();
     await unfold(page);
-    const viewLink = panel(page).getByRole('link', { name: 'View project →' }).first();
+    const viewLink = panel(page).getByRole('link', { name: 'Open the scorekeeper →' });
     /* Scroll the sheet's own scroller to the link (Playwright's default would scroll the page too). */
     await viewLink.evaluate((el) => {
       const sc = el.closest('div.overflow-y-auto') as HTMLElement;
@@ -323,7 +324,7 @@ test.describe('museum project details (stub engine)', () => {
     await expect.poll(height).toBeGreaterThan(vh * 0.25);
     /* A new exhibit starts folded. */
     await focus(page, 'warehouse');
-    await expect(sheet.getByRole('heading', { name: 'Warehouse', level: 2 })).toBeVisible();
+    await expect(sheet.getByRole('heading', { name: 'Visualizer scenes', level: 2 })).toBeVisible();
     await expect.poll(height).toBeLessThanOrEqual(90);
     /* Closed, the inset falls back. */
     await sheet.getByRole('button', { name: 'Close project details' }).click();

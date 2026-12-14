@@ -79,18 +79,23 @@ test.describe('museum-lite page', () => {
   });
 });
 
-test('three.js is in no other page', async ({ page }) => {
-  const scripts: Promise<boolean>[] = [];
-  page.on('response', (r) => {
-    if (r.request().resourceType() !== 'script') return;
-    scripts.push(
-      r
-        .text()
-        .then((t) => t.includes('WebGLRenderer'))
-        .catch(() => false),
-    );
+/* The homepage starts the scene itself once it has loaded; nothing else carries three.js. */
+for (const path of ['/resume', '/museum']) {
+  test('three.js is not in ' + path, async ({ page }) => {
+    const scripts: Promise<boolean>[] = [];
+    page.on('response', (r) => {
+      if (r.request().resourceType() !== 'script') return;
+      scripts.push(
+        r
+          .text()
+          .then((t) => t.includes('WebGLRenderer'))
+          .catch(() => false),
+      );
+    });
+    await page.route('**/museum/*/museum.*', (route) => route.fulfill({ status: 404, body: 'nope' }));
+    await page.goto(path);
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(1500);
+    expect((await Promise.all(scripts)).some(Boolean)).toBe(false);
   });
-  await page.goto('/');
-  await page.waitForLoadState('networkidle');
-  expect((await Promise.all(scripts)).some(Boolean)).toBe(false);
-});
+}

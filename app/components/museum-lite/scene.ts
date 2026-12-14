@@ -1,5 +1,4 @@
 import { AgXToneMapping, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import exhibits from "../../../museum/exhibits.json";
 import type { MuseumBridge } from "../museum/museumBridge";
 import type { Song } from "../museum/songs";
 import { clamp, makeBeat, refreshBeat } from "./beat";
@@ -11,6 +10,7 @@ import { Post } from "./post";
 import { BayShow } from "./show";
 import { Signage } from "./signage";
 import { Ball } from "./ball";
+import type { SizedExhibit } from "./exhibits";
 import { Dj } from "./dj";
 import { Solids } from "./solids";
 import { ExhibitVideo } from "./video";
@@ -62,6 +62,8 @@ export interface LiteStats {
 
 export interface LiteOptions {
   canvas: HTMLCanvasElement;
+  /** What hangs in the hall, in walking order (exhibits.ts). */
+  exhibits: SizedExhibit[];
   /** This visit's song (it can change: the menu picks another). */
   song: () => Song;
   /** Seconds into the song's loop: the page's SongClock. */
@@ -74,6 +76,8 @@ export interface LiteOptions {
   /** Hold this tour position (0 the stage) with no input: for screenshots and measurements. */
   shot?: number;
   maxPixelRatio: number;
+  /** Draw nothing at all while the page says the scene is out of sight (the default is a trickle of frames). */
+  sleepHidden?: boolean;
   /** Wait for the GPU at the end of every frame, so `cpu` is the whole cost of a frame. For measuring only: it stalls the page. */
   waitForGpu?: boolean;
 }
@@ -85,7 +89,7 @@ export interface LiteHandle {
 
 export function createMuseumLite(opts: LiteOptions): LiteHandle {
   const t0 = performance.now();
-  const { canvas, mobile, bridge } = opts;
+  const { canvas, mobile, bridge, exhibits } = opts;
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1.3;
@@ -95,16 +99,16 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
   const post = Post.supported(renderer) ? new Post(renderer, mobile) : null;
   const anisotropy = Math.min(mobile ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
 
-  const plan = planWall(exhibits.map((x) => x.sizes.map(([w, h]) => w / h)));
+  const plan = planWall(exhibits.map((x) => x.images.map((p) => p.w / p.h)));
   const scene = new Scene();
   const camera = new PerspectiveCamera(60, 1, 0.1, 220);
   camera.rotation.order = "YXZ";
   const lite = makeLite();
   const mats = new Materials(lite, mobile, anisotropy);
   const solids = new Solids();
-  const hall = buildHall(scene, mats, solids, plan, exhibits.map((x) => x.images));
+  const hall = buildHall(scene, mats, solids, plan, exhibits.map((x) => x.images.map((p) => p.src)));
   const ids = exhibits.map((x) => x.id);
-  const signs = new Signage(scene, mats, solids, plan, ids, mobile);
+  const signs = new Signage(scene, mats, solids, plan, exhibits.map((x) => x.title), mobile);
   const stage = new Stage(scene, solids, mobile);
   const ball = new Ball(scene, solids, mobile);
   stage.addScreen(ball.material);
@@ -117,7 +121,7 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
   /* the scans every surface wears: the hall is not shown until they are in */
   const scans = mats.settled();
   const pictures = new PictureLoader(mats, hall.pictures);
-  const video = new ExhibitVideo(hall.bays, ids, Boolean(bridge?.reducedMotion()) || opts.fixedTime !== undefined);
+  const video = new ExhibitVideo(hall.bays, exhibits.map((x) => x.video), Boolean(bridge?.reducedMotion()) || opts.fixedTime !== undefined);
 
   const stats: LiteStats = {
     firstFrameMs: 0,
@@ -169,7 +173,7 @@ export function createMuseumLite(opts: LiteOptions): LiteHandle {
     raf = requestAnimationFrame(frame);
     /* off screen or in a hidden tab: a trickle of frames (clock.gd `poll_visible`) */
     if (bridge && stats.frames > 0 && !bridge.visible()) {
-      if (now - hiddenAt < 250) return;
+      if (opts.sleepHidden || now - hiddenAt < 250) return;
       hiddenAt = now;
     }
     const began = performance.now();
