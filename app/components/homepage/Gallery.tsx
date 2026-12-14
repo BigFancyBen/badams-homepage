@@ -21,6 +21,8 @@ interface GalleryProps {
   /** `cover` crops the still to the frame; `contain` shows all of it on `background`. */
   fit?: "cover" | "contain";
   background?: string;
+  /** False leaves out the row of chips, so the arrows and a swipe are the way through. */
+  chips?: boolean;
 }
 
 const noSubscription = () => () => {};
@@ -57,7 +59,7 @@ const ARROW =
  * Only the first still is in the page to begin with. The rest are fetched the first time a chip
  * or arrow is touched, and stay mounted so going back to one is instant.
  */
-export function Gallery({ shots, label, aspect = "16 / 9", fit = "cover", background = "#000" }: GalleryProps) {
+export function Gallery({ shots, label, aspect = "16 / 9", fit = "cover", background = "#000", chips = true }: GalleryProps) {
   const [index, setIndex] = useState(0);
   const [preview, setPreview] = useState<number | null>(null);
   const [armed, setArmed] = useState(false);
@@ -165,7 +167,7 @@ export function Gallery({ shots, label, aspect = "16 / 9", fit = "cover", backgr
         )}
       </div>
 
-      {many && (
+      {many && chips && (
         <div role="group" aria-label={label} className="flex flex-wrap gap-1.5" onPointerLeave={() => setPreview(null)}>
           {shots.map((s, i) => (
             <button

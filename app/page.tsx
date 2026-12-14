@@ -97,7 +97,7 @@ export default function Home() {
 
       <main className="min-w-0 max-w-[60rem] px-4 lg:px-0">
         <Project id="mfrs" title={MFRS.title} status={MFRS.kicker} lede={MFRS.tagline}>
-          <Gallery shots={MFRS.shots} label={`${MFRS.title} screenshots`} />
+          <Gallery shots={MFRS.shots} label={`${MFRS.title} screenshots`} chips={false} />
           <Details
             description={MFRS.description}
             features={MFRS.features}

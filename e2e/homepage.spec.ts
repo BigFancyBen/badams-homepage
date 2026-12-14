@@ -89,22 +89,33 @@ test.describe('homepage', () => {
 
   test('a gallery chip swaps the picture and its caption, and the arrows step through', async ({ page }) => {
     await page.goto('/');
-    const section = page.locator('#mfrs');
-    await expect(section.getByText('A full raft squeezing past a rock')).toBeVisible();
-    const chip = section.getByRole('button', { name: 'Trip board' });
+    const section = page.locator('#prognosticator');
+    await expect(section.getByText("Live BPM and key from VirtualDJ's decks")).toBeVisible();
+    const chip = section.getByRole('button', { name: 'Library', exact: true });
     await chip.click();
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
-    await expect(section.getByRole('img', { name: /The trip board listing the day's jobs/ })).toBeVisible();
-    await expect(section.getByText('Pick a job, see who\'s in the crew')).toBeVisible();
+    await expect(section.getByRole('img', { name: "Prognosticator's Library screen" })).toBeVisible();
+    await expect(section.getByText('Spotify playlists, downloaded and tagged')).toBeVisible();
     await section.getByRole('button', { name: 'Next' }).click();
-    await expect(section.getByRole('button', { name: 'Rope rescue' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(section.getByRole('button', { name: 'Vibes', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await section.getByRole('button', { name: 'Previous' }).click();
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
-    /* A loop can be stopped. */
-    await section.getByRole('button', { name: 'On the water' }).click();
+  });
+
+  test('the rafting gallery has no chips: arrows step through it, and its loop can be stopped', async ({ page }) => {
+    await page.goto('/');
+    const section = page.locator('#mfrs');
+    await section.scrollIntoViewIfNeeded();
+    await expect(section.getByText('A full raft squeezing past a rock')).toBeVisible();
+    await expect(section.getByRole('button', { name: 'On the water' })).toHaveCount(0);
     await section.getByRole('button', { name: 'Pause video' }).click();
     await expect(section.locator('video')).toHaveCount(0);
     await expect(section.getByRole('button', { name: 'Play video' })).toBeVisible();
+    await section.getByRole('button', { name: 'Next' }).click();
+    await expect(section.getByRole('img', { name: /A raft launching off a standing wave/ })).toBeVisible();
+    await expect(section.getByText('Launching off a standing wave')).toBeVisible();
+    await section.getByRole('button', { name: 'Previous' }).click();
+    await expect(section.getByText('A full raft squeezing past a rock')).toBeVisible();
   });
 
   test('the scene picker shows one scene at a time', async ({ page }) => {
