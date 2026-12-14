@@ -71,10 +71,7 @@ export const PROJECT_DETAILS: Record<string, ProjectDetail> = {
     description: [MFRS.description],
     features: MFRS.features,
     tags: MFRS.tags,
-    links: [
-      { label: `${MFRS_LINKS.river.label} \u2192`, href: MFRS_LINKS.river.href },
-      MFRS_LINKS.itch,
-    ],
+    links: [{ label: `${MFRS_LINKS.river.label} \u2192`, href: MFRS_LINKS.river.href }],
   }),
   oathkeep: detail({
     title: OATHKEEP.title,
