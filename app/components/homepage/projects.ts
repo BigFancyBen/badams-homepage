@@ -518,7 +518,6 @@ export const MFRS = {
     { label: "Rescues", text: "Throw bags and ropes for swimmers and pinned rafts." },
   ],
   tags: ["Godot 4", "GDScript", "Multiplayer", "Host-authoritative netcode", "Procedural generation"],
-  itchUrl: "https://bigfancyben.itch.io/middle-fork-rafting-simulator",
   shots: [
     { src: "/mfrs/loop-poster.webp", video: "/mfrs/loop.mp4", label: "On the water", caption: "A full raft squeezing past a rock in a sunny rapid, close enough to count as a near-miss.", alt: "Six otters paddling a raft through white water between two boulders, with a merit badge and a near-miss card on screen" },
     { src: "/mfrs/01-wave.webp", label: "Big water", caption: "Launching off a standing wave, two of the crew going over the stern.", alt: "A raft launching off a standing wave with two otters thrown over the stern, an inner tube floating in the foreground" },
@@ -657,7 +656,6 @@ export const VISUALIZER_SCENES = {
 
 export const MFRS_LINKS = {
   river: { label: "Game page", href: "/river" },
-  itch: { label: "itch.io page", href: MFRS.itchUrl },
 };
 
 export const TESTQ_LINK = { label: "Source on GitHub", href: TESTQ.repoUrl };

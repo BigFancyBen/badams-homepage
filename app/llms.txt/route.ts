@@ -39,10 +39,7 @@ function build(): string {
     project(
       MFRS.title,
       `${MFRS.tagline} ${MFRS.description}\n\n${features(MFRS.features)}\n\nBuilt with: ${MFRS.tags.join(", ")}.`,
-      [
-        ["Game page", absoluteUrl("/river")],
-        ["itch.io", MFRS.itchUrl],
-      ],
+      [["Game page", absoluteUrl("/river")]],
     ),
     project(
       OATHKEEP.title,

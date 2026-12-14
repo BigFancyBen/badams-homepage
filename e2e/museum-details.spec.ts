@@ -67,7 +67,7 @@ test.describe('museum project details (stub engine)', () => {
     await expect(p).toContainText('Join by code.');
     await expect(p).toContainText('Host-authoritative netcode');
     await expect(p.getByRole('link', { name: /Game page/ })).toHaveAttribute('target', '_blank');
-    await expect(p.getByRole('link', { name: 'itch.io page' })).toHaveAttribute('href', /itch\.io/);
+    await expect(p.getByRole('link', { name: /itch\.io/ })).toHaveCount(0);
     /* Opening it does not touch the tour. */
     expect(await drain(page)).toEqual([]);
   });
@@ -209,13 +209,13 @@ test.describe('museum project details (stub engine)', () => {
     await expect(panel(page)).toBeVisible();
     await unfold(page);
     await drain(page);
-    await panel(page).getByRole('link', { name: 'itch.io page' }).click();
+    await panel(page).getByRole('link', { name: /Game page/ }).click();
     expect(await drain(page)).toEqual(['tour:pause']);
     const modal = page.getByRole('dialog', { name: 'Leave the game?' });
     await expect(modal).toBeVisible();
     await expect(modal).toContainText('Opens Middle Fork Rafting Simulator in a new tab.');
     const go = modal.getByRole('link', { name: 'Open project' });
-    await expect(go).toHaveAttribute('href', 'https://bigfancyben.itch.io/middle-fork-rafting-simulator');
+    await expect(go).toHaveAttribute('href', '/river');
     await expect(go).toHaveAttribute('target', '_blank');
     await expect(go).toHaveAttribute('rel', /noopener/);
     await modal.getByRole('button', { name: 'Stay' }).click();
