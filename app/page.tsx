@@ -42,8 +42,9 @@ export const viewport: Viewport = { themeColor: "#06070a" };
 
 /** The project index, in page order. Each id is a section below. */
 const NAV: NavItem[] = [
+  /* The way into the 3D version comes first: it is where visitors are meant to go in. */
+  { id: "museum", label: MUSEUM.title },
   { id: "mfrs", label: MFRS.title },
-  { id: "oathkeep", label: OATHKEEP.title },
   { id: "prognosticator", label: PROGNOSTICATOR_CARD.title },
   /* The museum's Warehouse exhibit links to /#warehouse, so the scenes keep that id. */
   { id: "warehouse", label: VISUALIZER_SCENES.title },
@@ -53,13 +54,10 @@ const NAV: NavItem[] = [
   { id: "yut-hut", label: YUT_HUT.title },
   { id: "hobbit-house", label: HOBBIT_HOUSE.title },
   { id: "more", label: "Smaller projects" },
-  { id: "museum", label: MUSEUM.title },
+  { id: "oathkeep", label: OATHKEEP.title },
 ];
 
-const PROFILE_LINKS = [
-  { label: "GitHub", href: AUTHOR.sameAs[0] },
-  { label: "itch.io", href: AUTHOR.sameAs[1] },
-];
+const PROFILE_LINKS = [{ label: "GitHub", href: AUTHOR.sameAs[0] }];
 
 const TEXT_LINK =
   "inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-white underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
@@ -96,27 +94,39 @@ export default function Home() {
         </div>
 
       <main className="min-w-0 max-w-[60rem] px-4 lg:px-0">
+        <Project id="museum" title={MUSEUM.title} lede={MUSEUM.tagline}>
+          <Link
+            href={MUSEUM.href}
+            prefetch={false}
+            tabIndex={-1}
+            aria-hidden="true"
+            className="block border border-white/10 transition-colors hover:border-white/40"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- one file, already small */}
+            <img
+              src={MUSEUM.image.src}
+              alt={MUSEUM.image.alt}
+              width={MUSEUM.image.width}
+              height={MUSEUM.image.height}
+              loading="lazy"
+              decoding="async"
+              className="h-auto w-full"
+            />
+          </Link>
+          <Details
+            description={`${MUSEUM.description} The download is about ${DOWNLOAD_MB} MB.`}
+            tags={MUSEUM.tags}
+            links={[{ label: "Enter the museum", href: MUSEUM.href }]}
+          />
+        </Project>
+
         <Project id="mfrs" title={MFRS.title} status={MFRS.kicker} lede={MFRS.tagline}>
           <Gallery shots={MFRS.shots} label={`${MFRS.title} screenshots`} chips={false} />
           <Details
             description={MFRS.description}
-            features={MFRS.features}
             tags={MFRS.tags}
-            links={[MFRS_LINKS.river, MFRS_LINKS.itch]}
+            links={[MFRS_LINKS.river]}
           />
-        </Project>
-
-        <Project id="oathkeep" title={OATHKEEP.title} status={OATHKEEP.kicker} lede={OATHKEEP.tagline}>
-          <div className="grid gap-x-12 gap-y-6 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
-            <div className="mx-auto w-full max-w-[19rem]">
-              <Gallery shots={OATHKEEP_SHOTS} label={`${OATHKEEP.title} screenshots`} aspect="9 / 16" />
-            </div>
-            <div className="flex flex-col gap-6">
-              <Prose>{OATHKEEP.description}</Prose>
-              <Features items={OATHKEEP.features} />
-              <Stack tags={OATHKEEP.tags} />
-            </div>
-          </div>
         </Project>
 
         <Project id="prognosticator" title={PROGNOSTICATOR_CARD.title} lede={SUMMARIES.prognosticator}>
@@ -245,30 +255,17 @@ export default function Home() {
           </div>
         </section>
 
-        <Project id="museum" title={MUSEUM.title} lede={MUSEUM.tagline}>
-          <Link
-            href={MUSEUM.href}
-            prefetch={false}
-            tabIndex={-1}
-            aria-hidden="true"
-            className="block border border-white/10 transition-colors hover:border-white/40"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- one file, already small */}
-            <img
-              src={MUSEUM.image.src}
-              alt={MUSEUM.image.alt}
-              width={MUSEUM.image.width}
-              height={MUSEUM.image.height}
-              loading="lazy"
-              decoding="async"
-              className="h-auto w-full"
-            />
-          </Link>
-          <Details
-            description={`${MUSEUM.description} The download is about ${DOWNLOAD_MB} MB.`}
-            tags={MUSEUM.tags}
-            links={[{ label: "Enter the museum", href: MUSEUM.href }]}
-          />
+        <Project id="oathkeep" title={OATHKEEP.title} status={OATHKEEP.kicker} lede={OATHKEEP.tagline}>
+          <div className="grid gap-x-12 gap-y-6 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+            <div className="mx-auto w-full max-w-[19rem]">
+              <Gallery shots={OATHKEEP_SHOTS} label={`${OATHKEEP.title} screenshots`} aspect="9 / 16" />
+            </div>
+            <div className="flex flex-col gap-6">
+              <Prose>{OATHKEEP.description}</Prose>
+              <Features items={OATHKEEP.features} />
+              <Stack tags={OATHKEEP.tags} />
+            </div>
+          </div>
         </Project>
 
         <footer className="flex items-center justify-between border-t border-white/10 py-8 text-sm text-gray-500">

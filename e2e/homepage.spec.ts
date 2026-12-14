@@ -4,16 +4,16 @@ import { join } from 'node:path';
 
 const FRAMES = process.env.MUSEUM_FRAMES_DIR ?? 'test-results/frames';
 
-const SECTIONS = ['mfrs', 'oathkeep', 'prognosticator', 'warehouse', 'testq', 'scrandle', 'scranbot', 'yut-hut', 'hobbit-house', 'more', 'museum'];
+const SECTIONS = ['museum', 'mfrs', 'prognosticator', 'warehouse', 'testq', 'scrandle', 'scranbot', 'yut-hut', 'hobbit-house', 'more', 'oathkeep'];
 
-/* The homepage: the original hero, then the projects beside an index of them. */
+/* The homepage: the original hero, then the way into the museum, then the projects, beside an index of them. */
 test.describe('homepage', () => {
-  test('hero first (the one h1), then the projects, and the scroll arrow reaches them', async ({ page }) => {
+  test('hero first (the one h1), then the museum entry, and the scroll arrow reaches it', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('benadams.dev');
     await expect(page.getByText("(that weren't my job)")).toBeVisible();
-    /* The hero fills the first screen, and the first project follows it directly. */
+    /* The hero fills the first screen, and the museum entry follows it directly. */
     const [h1, projects, viewport] = await page.evaluate(() => [
       document.querySelector('h1')!.getBoundingClientRect().top,
       document.getElementById('projects')!.getBoundingClientRect().top,
@@ -21,12 +21,12 @@ test.describe('homepage', () => {
     ]);
     expect(h1).toBeLessThan(viewport);
     expect(projects).toBeGreaterThanOrEqual(viewport - 1);
-    await expect(page.locator('#projects').getByRole('heading', { level: 2 }).first()).toHaveText('Middle Fork Rafting Simulator');
+    await expect(page.locator('#projects').getByRole('heading', { level: 2 }).first()).toHaveText('The museum');
     await page.locator('svg.text-gray-400').locator('xpath=..').click();
     await expect
       .poll(() => page.evaluate(() => document.getElementById('projects')!.getBoundingClientRect().top), { timeout: 5000 })
       .toBeLessThan(5);
-    await expect(page.getByRole('heading', { name: 'Middle Fork Rafting Simulator', level: 2 })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'The museum', level: 2 })).toBeInViewport();
   });
 
   test('the index links to every section, in page order', async ({ page }) => {
@@ -131,7 +131,7 @@ test.describe('homepage', () => {
     await expect(section.getByRole('button', { name: 'The M' })).toBeVisible();
   });
 
-  test('the museum is the last project, and its link opens /museum', async ({ page }) => {
+  test('the museum entry is the first thing after the hero, and its link opens /museum', async ({ page }) => {
     await page.route('**/museum/*/museum.*', (route) => route.fulfill({ status: 404, body: 'nope' }));
     await page.goto('/');
     const section = page.locator('#museum');
