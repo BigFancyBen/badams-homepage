@@ -21,8 +21,6 @@ interface GalleryProps {
   /** `cover` crops the still to the frame; `contain` shows all of it on `background`. */
   fit?: "cover" | "contain";
   background?: string;
-  /** For the first picture on the page: fetched at once, ahead of everything else. */
-  eager?: boolean;
 }
 
 const noSubscription = () => () => {};
@@ -36,16 +34,16 @@ function useSaveData(): boolean {
   );
 }
 
-function useInView<T extends Element>(rootMargin: string) {
+function useInView<T extends Element>() {
   const ref = useRef<T>(null);
   const [inView, setInView] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { rootMargin });
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
     observer.observe(el);
     return () => observer.disconnect();
-  }, [rootMargin]);
+  }, []);
   return [ref, inView] as const;
 }
 
@@ -59,7 +57,7 @@ const ARROW =
  * Only the first still is in the page to begin with. The rest are fetched the first time a chip
  * or arrow is touched, and stay mounted so going back to one is instant.
  */
-export function Gallery({ shots, label, aspect = "16 / 9", fit = "cover", background = "#000", eager = false }: GalleryProps) {
+export function Gallery({ shots, label, aspect = "16 / 9", fit = "cover", background = "#000" }: GalleryProps) {
   const [index, setIndex] = useState(0);
   const [preview, setPreview] = useState<number | null>(null);
   const [armed, setArmed] = useState(false);
@@ -68,7 +66,8 @@ export function Gallery({ shots, label, aspect = "16 / 9", fit = "cover", backgr
   const [ready, setReady] = useState<string | null>(null);
   const reducedMotion = useReducedMotion();
   const saveData = useSaveData();
-  const [frameRef, inView] = useInView<HTMLDivElement>("200px 0px");
+  /* A loop is fetched once its frame is on screen, and no sooner: the still holds the frame until it plays. */
+  const [frameRef, inView] = useInView<HTMLDivElement>();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const active = preview ?? index;
@@ -110,8 +109,7 @@ export function Gallery({ shots, label, aspect = "16 / 9", fit = "cover", backgr
               alt={i === active ? s.alt : ""}
               aria-hidden={i === active ? undefined : true}
               className={`absolute inset-0 h-full w-full transition-opacity duration-200 ${objectFit} ${i === active ? "opacity-100" : "opacity-0"}`}
-              loading={i === 0 && !eager ? "lazy" : "eager"}
-              fetchPriority={i === 0 && eager ? "high" : undefined}
+              loading={i === 0 ? "lazy" : "eager"}
               decoding="async"
               draggable={false}
             />

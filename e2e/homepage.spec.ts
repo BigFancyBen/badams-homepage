@@ -6,22 +6,34 @@ const FRAMES = process.env.MUSEUM_FRAMES_DIR ?? 'test-results/frames';
 
 const SECTIONS = ['mfrs', 'oathkeep', 'prognosticator', 'warehouse', 'testq', 'scrandle', 'scranbot', 'yut-hut', 'hobbit-house', 'more', 'museum'];
 
-/* The homepage: a name, a line, an index of the projects, and the projects themselves. */
+/* The homepage: the original hero, then the projects beside an index of them. */
 test.describe('homepage', () => {
-  test('the first project is on the first screen, under the one h1', async ({ page }) => {
+  test('hero first (the one h1), then the projects, and the scroll arrow reaches them', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ben Adams');
-    const first = page.getByRole('heading', { level: 2 }).first();
-    await expect(first).toHaveText('Middle Fork Rafting Simulator');
-    await expect(first).toBeInViewport();
-    /* ...and so is its picture, at least in part. */
-    await expect(page.locator('#mfrs img').first()).toBeInViewport();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('benadams.dev');
+    await expect(page.getByText("(that weren't my job)")).toBeVisible();
+    /* The hero fills the first screen, and the first project follows it directly. */
+    const [h1, projects, viewport] = await page.evaluate(() => [
+      document.querySelector('h1')!.getBoundingClientRect().top,
+      document.getElementById('projects')!.getBoundingClientRect().top,
+      window.innerHeight,
+    ]);
+    expect(h1).toBeLessThan(viewport);
+    expect(projects).toBeGreaterThanOrEqual(viewport - 1);
+    await expect(page.locator('#projects').getByRole('heading', { level: 2 }).first()).toHaveText('Middle Fork Rafting Simulator');
+    await page.locator('svg.text-gray-400').locator('xpath=..').click();
+    await expect
+      .poll(() => page.evaluate(() => document.getElementById('projects')!.getBoundingClientRect().top), { timeout: 5000 })
+      .toBeLessThan(5);
+    await expect(page.getByRole('heading', { name: 'Middle Fork Rafting Simulator', level: 2 })).toBeInViewport();
   });
 
   test('the index links to every section, in page order', async ({ page }) => {
     await page.goto('/');
-    const hrefs = await page.getByRole('navigation', { name: 'Projects' }).getByRole('link').evaluateAll((links) =>
+    const links = page.getByRole('navigation', { name: 'Projects' }).getByRole('link');
+    await expect(links).toHaveCount(SECTIONS.length);
+    const hrefs = await links.evaluateAll((links) =>
       links.map((a) => a.getAttribute('href')),
     );
     expect(hrefs).toEqual(SECTIONS.map((id) => `#${id}`));
@@ -66,8 +78,10 @@ test.describe('homepage', () => {
     await page.waitForTimeout(1500);
     expect(engine).toEqual([]);
     await expect(page.locator('canvas')).toHaveCount(0);
-    /* One loop at most: the first project's. */
-    expect(loops.filter((p) => p !== '/mfrs/loop.mp4')).toEqual([]);
+    /* No loop until its project is on screen: the hero has the first screen to itself. */
+    expect(loops).toEqual([]);
+    await page.evaluate(() => document.getElementById('mfrs')!.scrollIntoView());
+    await expect.poll(() => loops).toEqual(['/mfrs/loop.mp4']);
     /* A gallery holds one still until somebody touches it. */
     await expect(page.locator('#mfrs img')).toHaveCount(1);
     await expect(page.locator('#prognosticator img')).toHaveCount(1);
@@ -119,11 +133,15 @@ test.describe('homepage', () => {
     await expect(page.locator('section#museum')).toBeVisible();
   });
 
-  test('screenshots of the top of the page and of the whole of it', async ({ page }, info) => {
+  test('screenshots of the hero, the first project and the whole page', async ({ page }, info) => {
     mkdirSync(FRAMES, { recursive: true });
     await page.goto('/');
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: join(FRAMES, `${info.project.name}-home-hero.png`) });
+    await page.evaluate(() => document.getElementById('projects')!.scrollIntoView());
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: join(FRAMES, `${info.project.name}-home-top.png`) });
+    await page.screenshot({ path: join(FRAMES, `${info.project.name}-home-projects.png`) });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: join(FRAMES, `${info.project.name}-home-full.png`), fullPage: true });
   });
 

@@ -718,9 +718,6 @@ export const IRLSCAPE = {
 };
 
 /** The line under the name at the top of the homepage. */
-export const INTRO =
-  "Things I've built that weren't my job: two Godot games, a DJ rig that runs the lights and the visuals, a few Discord bots and some web apps.";
-
 export interface SmallProject {
   /** Anchor for /#id links. */
   id: string;

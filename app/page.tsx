@@ -3,12 +3,13 @@ import Link from "next/link";
 import { JsonLd } from "./components/JsonLd";
 import { DiscordFeed } from "./components/homepage/DiscordFeed";
 import { Gallery, type Shot } from "./components/homepage/Gallery";
+import { HeroSection } from "./components/homepage/HeroSection";
+import { ParticleField } from "./components/homepage/ParticleField";
 import { ActionLink, Details, Features, Project, Prose, Stack } from "./components/homepage/Project";
 import { ProjectNav, type NavItem } from "./components/homepage/ProjectNav";
 import { SceneViewer } from "./components/homepage/SceneViewer";
 import {
   HOBBIT_HOUSE,
-  INTRO,
   MFRS,
   MFRS_LINKS,
   MUSEUM,
@@ -37,7 +38,7 @@ import { AUTHOR, homeJsonLd } from "./site";
    of its own would inherit a claim to be the homepage. */
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-export const viewport: Viewport = { themeColor: "#0a0a0a" };
+export const viewport: Viewport = { themeColor: "#06070a" };
 
 /** The project index, in page order. Each id is a section below. */
 const NAV: NavItem[] = [
@@ -74,31 +75,29 @@ const PROGNOSTICATOR_SHOTS: Shot[] = PROGNOSTICATOR_SCREENSHOTS.map((s) => ({
 
 export default function Home() {
   return (
-    <div className="mx-auto max-w-[88rem] lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-14 lg:px-10 xl:gap-x-20">
+    /* Clipped sideways, not hidden: a hidden overflow here would stop the index from sticking. */
+    <div className="relative overflow-x-clip">
       <JsonLd data={homeJsonLd()} />
+      <ParticleField />
 
-      {/* A column that stays put on wide screens. On narrow ones it dissolves, so the header
-          scrolls away and the project index sticks to the top of the page by itself. */}
-      <div className="contents lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:gap-8 lg:self-start lg:overflow-y-auto lg:py-16">
-        <header className="px-4 pb-6 pt-10 lg:p-0">
-          <h1 className="text-3xl font-semibold tracking-tight text-white">{AUTHOR.name}</h1>
-          <p className="mt-3 max-w-[46ch] text-[0.9375rem] leading-relaxed text-gray-400">{INTRO}</p>
-          <ul className="mt-2 flex flex-wrap gap-x-5">
-            {PROFILE_LINKS.map((link) => (
-              <li key={link.href}>
-                <a href={link.href} className={TEXT_LINK} target="_blank" rel="noopener noreferrer">
-                  {link.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </header>
-        <ProjectNav items={NAV} />
-      </div>
+      <header>
+        <HeroSection />
+      </header>
+
+      {/* The hero's arrow scrolls here. */}
+      <div
+        id="projects"
+        className="relative z-10 mx-auto max-w-[88rem] lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-14 lg:px-10 xl:gap-x-20"
+      >
+        {/* A column that stays put on wide screens. On narrow ones it dissolves, so the project
+            index sticks to the top of the page by itself. */}
+        <div className="contents lg:sticky lg:top-0 lg:block lg:h-svh lg:self-start lg:overflow-y-auto lg:py-16">
+          <ProjectNav items={NAV} />
+        </div>
 
       <main className="min-w-0 max-w-[60rem] px-4 lg:px-0">
         <Project id="mfrs" title={MFRS.title} status={MFRS.kicker} lede={MFRS.tagline}>
-          <Gallery shots={MFRS.shots} label={`${MFRS.title} screenshots`} eager />
+          <Gallery shots={MFRS.shots} label={`${MFRS.title} screenshots`} />
           <Details
             description={MFRS.description}
             features={MFRS.features}
@@ -290,6 +289,7 @@ export default function Home() {
           </ul>
         </footer>
       </main>
+      </div>
     </div>
   );
 }
