@@ -23,7 +23,7 @@ I'm Ben Adams. This repository is my portfolio site, and it is also where severa
 | Project | What it is | Built with |
 | --- | --- | --- |
 | [Middle Fork Rafting Simulator](#middle-fork-rafting-simulator) | Multiplayer whitewater rafting game, in development | Godot 4, GDScript, host-authoritative netcode |
-| [Oathkeep](#oathkeep) | A guild chat that is also an async co-op idle ARPG, run on a daily check-in; testing on Android | Godot 4.7, GDScript, Cloudflare Workers |
+| [Oathkeep](#oathkeep) | A guild chat that is also an async co-op idle ARPG, run on a daily check-in | Godot 4.7, GDScript, Cloudflare Workers |
 | [Prognosticator](#prognosticator) | DJ library, beat-synced DMX lighting and OBS scenes, with a 3D visualizer | Electron, React, TypeScript, Godot 4, C |
 | [hobbit.house](#hobbithouse) | Phone remote for a living room PC, lights and media | React, Docker, Linux, MQTT |
 | [Scrandle and Scranbot](#scrandle-and-scranbot) | A daily food photo game for a Discord channel, and its weekly web puzzle | Cloudflare Workers, D1, R2, Next.js |
@@ -68,8 +68,6 @@ Multiplayer whitewater: one raft, and everyone paddles. You and a boat of friend
 ---
 
 ## Oathkeep
-
-**Testing on Android**
 
 A guild chat that is also an async co-op idle ARPG. Once a day a bell asks the guild one question: did you keep your oath? The oath is whatever you decided it is, a run, a lift, twenty minutes of anything, and nobody checks. Keeping it feeds your hero, the guild's hearth and the week's raid. The fighting happens while you are away, and you come back to the replay.
 

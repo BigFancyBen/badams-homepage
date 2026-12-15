@@ -10,9 +10,8 @@ import { OpenGameButton } from "./OpenGameButton";
  * The put-in page: what somebody sees when they click a friend's join link and
  * the game did not take it.
  *
- * The page is mostly pictures. Somebody who has never heard of this game has
- * about four seconds of interest, and a screenshot of otters in helmets going
- * over a drop spends those seconds better than a paragraph does.
+ * The page is mostly pictures, with a short technical summary: what the game
+ * is built on and how its multiplayer works.
  *
  * Rendered on the server, complete without JavaScript. Three small client
  * pieces ride on top: the strip that knows whether the game opened, the button
@@ -61,16 +60,12 @@ function Hero({ code }: { code?: string }) {
 
           <h1 className="mt-6 text-4xl leading-[1.05] font-semibold tracking-tight uppercase sm:text-6xl">
             {code ? (
-              <>
-                There is a seat
-                <br />
-                on the boat.
-              </>
+              <>Join this trip</>
             ) : (
               <>
-                One raft.
+                Multiplayer whitewater
                 <br />
-                Everyone paddles.
+                in Godot 4.7
               </>
             )}
           </h1>
@@ -78,7 +73,7 @@ function Hero({ code }: { code?: string }) {
           {code ? (
             <>
               <p className="mt-4 text-lg text-[#f2efe3]/80">
-                Your friends are on the water right now.
+                This link carries the code for a trip in progress.
               </p>
 
               {/* The code leads. A scheme can be unregistered and an App Link
@@ -102,7 +97,7 @@ function Hero({ code }: { code?: string }) {
           ) : (
             <>
               <p className="mt-4 text-lg text-[#f2efe3]/80">
-                Multiplayer whitewater, down a canyon that builds itself as you run it.
+                The river is generated from a shared seed. The host simulates the raft, and another player takes over if it leaves.
               </p>
 
               <div className="mt-8">
@@ -126,7 +121,7 @@ function Hero({ code }: { code?: string }) {
   );
 }
 
-/** Five screenshots, no captions. They carry the pitch. */
+/** Five screenshots, no captions. */
 function Gallery() {
   return (
     <section>
@@ -187,10 +182,10 @@ function Shot({
 }
 
 const FACTS = [
-  "One boat, every blade",
-  "A cargo and a take-out",
-  "Throw bags and swimmers",
-  "No account, no launcher",
+  "River generated from a seed",
+  "Host-authoritative netcode",
+  "Host migration",
+  "Three-word join codes",
 ];
 
 function Facts() {

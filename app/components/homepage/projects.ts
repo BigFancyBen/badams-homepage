@@ -9,61 +9,61 @@ export const PROGNOSTICATOR_SCREENSHOTS = [
     src: "/prognosticator/04-now-playing.webp",
     label: "Mix",
     bg: "#1a1a2e",
-    description: "Live BPM and key from VirtualDJ's decks. Pick a deck and the library narrows to tracks that mix with it.",
+    description: "Live deck state from the VirtualDJ plugin. The library filters to compatible Camelot keys and nearby BPMs for the selected deck.",
   },
   {
     src: "/prognosticator/02-playlist-browser.webp",
     label: "Library",
     bg: "#1a1a2e",
-    description: "Spotify playlists, downloaded and tagged with Camelot key and BPM.",
+    description: "Playlists sync from the Spotify API. BPM and Camelot key are read from VirtualDJ's database.",
   },
   {
     src: "/prognosticator/03-song-detail.webp",
-    label: "Vibes",
+    label: "Song detail",
     bg: "#1a1a2e",
-    description: "Vibe tags, a preview player and one click to load a track onto a deck.",
+    description: "Per-track key, BPM, energy, tags and audio preview. The deck buttons send load commands over the plugin socket.",
   },
   {
     src: "/prognosticator/05-song-requests.webp",
     label: "Requests",
     bg: "#1a1a2e",
-    description: "Paste a YouTube or Spotify link. Spotify requests stream straight into VirtualDJ.",
+    description: "Takes a YouTube or Spotify link, or searches the Spotify API.",
   },
   {
     src: "/prognosticator/11-live-board.webp",
     label: "Live board",
     bg: "#1a1a2e",
-    description: "One tap fires a light effect or video look on the next downbeat. Auto runs the board by itself.",
+    description: "Triggered effects are queued and start on the next downbeat. Auto mode picks them from the track's analyzed structure.",
   },
   {
     src: "/prognosticator/12-song-moments.webp",
     label: "Song moments",
     bg: "#1a1a2e",
-    description: "A scan finds each track's builds and drops, so the big hits land on them.",
+    description: "Sections found by measuring low, high and full-band power in 100 ms frames. Detected drops can be confirmed, rejected or moved.",
   },
   {
     src: "/prognosticator/13-shows.webp",
     label: "Shows",
     bg: "#1a1a2e",
-    description: "Themed slices of colours, looks and lenses for the automatic director to pick from.",
+    description: "Shows are schema-validated JSON files that limit which colors, looks, cameras and effects the auto director can choose.",
   },
   {
     src: "/prognosticator/14-visualizers.webp",
     label: "Visualizers",
     bg: "#1a1a2e",
-    description: "Switch scenes and camera lenses, cut on the downbeat.",
+    description: "Scene controls go to the Godot engines over a WebSocket. Camera changes wait for the downbeat.",
   },
   {
     src: "/prognosticator/08-lights.webp",
     label: "Lights",
     bg: "#1a1a2e",
-    description: "Rigs built from named actions and animations instead of raw DMX channels.",
+    description: "Rigs are pools of reusable actions, which resolve to DMX channel values for each fixture.",
   },
   {
     src: "/prognosticator/10-gear-setup.webp",
     label: "Gear",
     bg: "#1a1a2e",
-    description: "DMX fixtures from Open Fixture Library on a canvas. No interface plugged in? A virtual one runs the show.",
+    description: "DMX patch editor built on React Flow, with fixture profiles from the Open Fixture Library.",
   },
 ];
 
@@ -71,44 +71,44 @@ export const WAREHOUSE_SCENE = {
   title: "Warehouse",
   thumb: "/prognosticator/warehouse/thumb.webp",
   description:
-    "An endless club generated from code and lit only by DMX. Every load deals new rooms, blacklight halls and outdoor plazas.",
-  tags: ["Godot 4", "GDScript", "DMX", "Procedural generation"],
+    "A seeded generator builds rooms and halls ahead of the camera and frees them behind it. Light beams are ray-marched volumes with 14 samples per pixel, and up to 16 spotlights cast shadows at once.",
+  tags: ["Godot 4", "GDScript", "Shaders", "Procedural generation", "DMX"],
   shots: [
     {
       src: "/prognosticator/warehouse/01-red-beams-wheel-megastructure.webp",
       video: "/prognosticator/warehouse/loop.mp4",
       label: "Red plaza",
-      caption: "The biggest outdoor area with the whole rig in red, and the giant structures on the horizon.",
+      caption: "Beams, lasers and fog all sample one drifting 3D noise field in world space, so they share the same haze.",
       alt: "Red lasers and moving-head beams sweeping across a night plaza, with giant wheel and tower megastructures against a blue dusk.",
     },
     {
       src: "/prognosticator/warehouse/02-red-laser-sweep-gear-wall.webp",
       label: "Gear wall",
-      caption: "A red laser fan off a truss tower, across a wheel the size of a hill.",
+      caption: "Lasers are camera-facing ribbons, clipped to the room geometry and broken up by the haze noise.",
       alt: "A red laser fan from a truss tower sweeping across a colossal gear-covered wheel structure at dusk.",
     },
     {
       src: "/prognosticator/warehouse/03-colonnade-gear-dusk.webp",
       label: "Colonnade",
-      caption: "The plaza's colonnade in front of the wheel and a stepped tower.",
+      caption: "Outdoor areas come from the same chunk generator, with their weather chosen by a hash of the seed.",
       alt: "A stone colonnade railing in front of a huge wheel and stepped tower, red lasers rising from a mast.",
     },
     {
       src: "/prognosticator/warehouse/04-red-beam-foreground.webp",
       label: "Beam",
-      caption: "A moving head's beam right across the lens, with the wheel behind it.",
+      caption: "The beam shader intersects each view ray with the light cone and integrates scattering along it, so the camera can pass through a beam.",
       alt: "A thick red beam sweeping through haze across the frame, a giant wheel structure behind it.",
     },
     {
       src: "/prognosticator/warehouse/05-red-laser-burst-portal-tower.webp",
       label: "Portal tower",
-      caption: "A laser hit in front of a tower with an oval portal.",
+      caption: "Lens flares scale with the angle between the fixture and the camera.",
       alt: "A red laser bursting from a pylon in front of a dark tower with a glowing oval portal.",
     },
     {
       src: "/prognosticator/warehouse/06-red-pars-crowd-wheels.webp",
       label: "Pars and crowd",
-      caption: "Three red pars over the crowd, and a laser cutting past the portal tower.",
+      caption: "Shadow maps go to the 16 highest-scoring spotlights. The crowd, room and fixtures all cast shadows.",
       alt: "Three red par cans lighting the crowd at left, a diagonal red laser and a portal tower behind.",
     },
   ] satisfies Shot[],
@@ -118,38 +118,38 @@ export const MAINSTAGE_SCENE = {
   title: "Main Stage",
   thumb: "/prognosticator/mainstage/thumb.webp",
   description:
-    "One designed festival stage for peak time: a 96 m gate with a toothed wheel turning on the beat clock.",
-  tags: ["Godot 4", "Blender", "DMX"],
+    "A fixed stage modeled by a Blender Python script. It hangs 157 fixtures on 104 DMX slots and draws about 13,600 instanced crowd figures.",
+  tags: ["Godot 4", "Blender", "Python", "DMX"],
   shots: [
     {
       src: "/prognosticator/mainstage/01.webp",
       video: "/prognosticator/mainstage/loop.mp4",
       label: "The crown",
-      caption: "The wheel in the gate, the rig in red over the crowd.",
+      caption: "The wheel's rotation is driven by the beat clock, at one turn every 32 bars.",
       alt: "A huge toothed wheel glowing red inside a dark stepped gate, white spotlights along the stage and a crowd below.",
     },
     {
       src: "/prognosticator/mainstage/02.webp",
       label: "The wheel",
-      caption: "Close on the wheel as beams cut across it.",
+      caption: "The structure's inlaid lines take their color from the current DMX output.",
       alt: "Close view of a red-lit spoked wheel with beams crossing it and small lamps on the gate around it.",
     },
     {
       src: "/prognosticator/mainstage/03.webp",
       label: "DJ booth",
-      caption: "The booth under the wheel's lit rim.",
+      caption: "LED walls render in the rig's current colors, with a live camera on the booth for the side screens.",
       alt: "A curved red-lit rim of the wheel above an LED wall and a row of white stage lights.",
     },
     {
       src: "/prognosticator/mainstage/04.webp",
       label: "Crowd",
-      caption: "From the crowd, beams fanning off the deck.",
+      caption: "Crowd movement runs in a vertex shader, timed to the beat clock.",
       alt: "The wheel and stage from the crowd, beams fanning out from the deck in red.",
     },
     {
       src: "/prognosticator/mainstage/05.webp",
       label: "Low angle",
-      caption: "Spots and lasers under the wheel's teeth.",
+      caption: "16 moving-head slots and 8 laser slots, with extra fixtures sharing an address.",
       alt: "A low view of the stage with spotlights and laser lines under the toothed rim of the wheel.",
     },
   ] satisfies Shot[],
@@ -159,38 +159,38 @@ export const STADIUM_SCENE = {
   title: "Stadium",
   thumb: "/prognosticator/stadium/thumb.webp",
   description:
-    "Washington-Grizzly Stadium in Missoula as a night festival, built from real terrain, aerial imagery and buildings. Lasers fire off the M on Mount Sentinel.",
-  tags: ["Godot 4", "GIS data", "DMX"],
+    "Washington-Grizzly Stadium in Missoula, built from USGS 3DEP elevation, USDA NAIP aerial imagery and OpenStreetMap outlines. A Python importer projects all three into one local frame in meters. Map data © OpenStreetMap contributors.",
+  tags: ["Godot 4", "Python", "GIS data", "Blender", "DMX"],
   shots: [
     {
       src: "/prognosticator/stadium/01.webp",
       video: "/prognosticator/stadium/loop.mp4",
       label: "Stage",
-      caption: "Lasers and beams over the field in front of the stage.",
+      caption: "The rig uses the same DMX addresses as the other scenes, so existing lighting programs run here unchanged.",
       alt: "White beams and red laser fans crossing above a crowd in front of a red-lit festival stage.",
     },
     {
       src: "/prognosticator/stadium/02.webp",
       label: "Field",
-      caption: "The stage from the crowd, rig in red.",
+      caption: "Elevation is stored as 16-bit values split across two 8-bit PNG channels and decoded in the terrain shader.",
       alt: "A festival stage at night seen from the crowd, red beams fanning out from the deck.",
     },
     {
       src: "/prognosticator/stadium/03.webp",
       label: "The M",
-      caption: "Laser fans off the M on the mountain above the stadium.",
+      caption: "The hillside M is placed from its OpenStreetMap outline. Its lasers mirror the stage's laser slots.",
       alt: "Red laser fans rising from the hillside letter M on a dark mountain under the stars.",
     },
     {
       src: "/prognosticator/stadium/04.webp",
       label: "The bowl",
-      caption: "The whole bowl from the stands, lasers along the rim.",
+      caption: "The sunken bowl is cut into the terrain with a mask shared by the height function and the terrain shader.",
       alt: "A wide night view across the stadium bowl with laser lines rising from the rim.",
     },
     {
       src: "/prognosticator/stadium/05.webp",
       label: "Down the field",
-      caption: "Lasers raking the field toward the stage.",
+      caption: "Terrain is a 4 km grid at 2 m resolution inside a 40 km grid at 40 m resolution.",
       alt: "Red laser beams raking down a packed field toward a bright stage at the far end.",
     },
   ] satisfies Shot[],
@@ -200,38 +200,38 @@ export const CATTOWN_SCENE = {
   title: "Cat Town",
   thumb: "/prognosticator/cattown/thumb.webp",
   description:
-    "A PS1-style night town with a cat on autopilot. It rides the bus, chases light pools and plays the decks on the club roof.",
-  tags: ["Godot 4", "Blender", "Python", "DMX"],
+    "A low-poly town with an autonomous cat and traffic. A post-process shader reduces the frame to a coarse grid and 5 bits per channel with ordered dithering. Models and textures are generated by Python scripts.",
+  tags: ["Godot 4", "Shaders", "Blender", "Python", "DMX"],
   shots: [
     {
       src: "/prognosticator/cattown/01.webp",
       video: "/prognosticator/cattown/loop.mp4",
       label: "Night walk",
-      caption: "The cat past the laundromat's vending machine.",
+      caption: "Textures are generated in Python from noise and rules, then point-sampled.",
       alt: "A ginger low-poly cat walking past a laundromat and a lit vending machine at night.",
     },
     {
       src: "/prognosticator/cattown/02.webp",
       label: "Crosswalk",
-      caption: "Crossing the street under the moving heads.",
+      caption: "The bus and cars follow fixed loops and stop when the cat is in the road.",
       alt: "A ginger cat crossing a zebra crossing at night with red beams sweeping over the town.",
     },
     {
       src: "/prognosticator/cattown/03.webp",
       label: "Main street",
-      caption: "Down the main street under string lights.",
+      caption: "One facade shader draws every building face, with windows and shopfronts set by layout data.",
       alt: "A cat walking along a shopfront under strings of coloured lights and dark apartment blocks.",
     },
     {
       src: "/prognosticator/cattown/04.webp",
       label: "Lasers",
-      caption: "The rig in full over the town square.",
+      caption: "The same 104-slot DMX kit, placed along the cat's routes.",
       alt: "Red beams criss-crossing above a pixel-art town square with a Catnap Motel sign.",
     },
     {
       src: "/prognosticator/cattown/05.webp",
       label: "The court",
-      caption: "Watching the light pools on the court.",
+      caption: "The cat's autopilot can target the spot where the nearest moving-head beam hits the floor.",
       alt: "The cat seen from behind on cobblestones, watching a house and shop lit at night.",
     },
   ] satisfies Shot[],
@@ -241,44 +241,44 @@ export const CEILING_SCENE = {
   title: "Ceiling",
   thumb: "/prognosticator/ceiling/thumb.webp",
   description:
-    "For a projector aimed at the ceiling: a hatch opens into a world above the room, and things fly down out of it.",
+    "Made for a projector aimed at a ceiling. An off-axis camera frustum is computed from the viewer's position, so the opening has correct perspective from that spot.",
   tags: ["Godot 4", "Blender", "DMX"],
   shots: [
     {
       src: "/prognosticator/ceiling/01.webp",
       video: "/prognosticator/ceiling/loop.mp4",
       label: "Space",
-      caption: "A saucer drops out of the hatch.",
+      caption: "The opening sits exactly at the ceiling plane. Objects that pass through it cast shadows on the ceiling.",
       alt: "Looking up into a hatch in the ceiling at a starfield, a detailed saucer coming down through it.",
     },
     {
       src: "/prognosticator/ceiling/02.webp",
       label: "The pit",
-      caption: "Bats fly down out of the pit.",
+      caption: "Viewer distance and offset are adjustable, and the frustum is recomputed every frame.",
       alt: "Looking up a ringed shaft at the night sky, two pale bats flying down toward the room.",
     },
     {
       src: "/prognosticator/ceiling/03.webp",
       label: "City",
-      caption: "A drone between the towers.",
+      caption: "Each environment is a Blender model with its lamps mapped to DMX dimmer channels.",
       alt: "Looking straight up between lit skyscrapers at a small drone hovering in the gap.",
     },
     {
       src: "/prognosticator/ceiling/04.webp",
       label: "Cave",
-      caption: "Bats leaving the cavern mouth.",
+      caption: "Crystal color comes from the DMX rig.",
       alt: "A cavern opening overhead with red crystals round its rim and bats flying out.",
     },
     {
       src: "/prognosticator/ceiling/05.webp",
       label: "Deep water",
-      caption: "A jellyfish drifts through the hatch.",
+      caption: "Each fish steers toward an offset from a moving leader and picks a new offset every 6 to 16 beats.",
       alt: "A glowing jellyfish drifting down out of a deep-water world, rays and fish above it.",
     },
     {
       src: "/prognosticator/ceiling/06.webp",
       label: "Forest",
-      caption: "An owl glides out of the clearing.",
+      caption: "Fixtures are mounted on the trunks, and every beam ends at the edge of the opening.",
       alt: "An owl gliding down out of a forest clearing seen from below, red beams through the trees.",
     },
   ] satisfies Shot[],
@@ -289,45 +289,45 @@ export const N64_SCENE = {
   short: "N64",
   thumb: "/prognosticator/sm64/thumb.webp",
   description:
-    "The games' decompiled PC ports run as libraries inside Godot, under the same 104-light rig. CPU drivers and an autopilot Mario play while the camera cuts on the beat. Bring your own ROM.",
-  tags: ["Godot 4", "GDExtension", "C", "DMX"],
+    "The games' decompiled PC ports are compiled to libraries with their renderers removed. Each 30 Hz step returns triangles, textures, audio and game state through a GDExtension, and Godot renders them under the 104-slot DMX rig. No ROM is included.",
+  tags: ["Godot 4", "GDExtension", "C", "C++", "DMX"],
   shots: [
     {
       src: "/prognosticator/sm64/01-jolly-roger-bay.webp",
       video: "/prognosticator/sm64/loop.mp4",
       label: "Jolly Roger Bay",
-      caption: "Mario running toward a bank of coins used as blinders, under star-shaped pars and a laser.",
+      caption: "Level geometry arrives in world space every frame, so DMX lights and scene cameras work on it directly.",
       alt: "Mario seen from behind running across Jolly Roger Bay's sandy ground, with a coin bank glowing at left, a pink star light and a vertical laser.",
     },
     {
       src: "/prognosticator/mk64/01-luigi-spotlight-sweep.webp",
       video: "/prognosticator/mk64/loop.mp4",
       label: "Luigi Raceway",
-      caption: "CPU drivers racing through Luigi Raceway, Toad's Turnpike and Bowser's Castle at night, with the lights running live.",
+      caption: "The game's own CPU drivers race. A camera director outside the game cuts on downbeats.",
       alt: "Luigi Raceway at night, white spotlights sweeping down from a truss onto the track, a kart ahead.",
     },
     {
       src: "/prognosticator/sm64/04-castle-grounds-stars.webp",
       label: "Castle grounds",
-      caption: "Power Stars working as pars, throwing pink beams and a red spot onto the lawn.",
+      caption: "Power Star models act as par lights, each on its own DMX address.",
       alt: "Mario jumping on the castle lawn at night under floating pale stars, with a pink beam fan and a red floor spot.",
     },
     {
       src: "/prognosticator/mk64/05-turnpike-pink-flare.webp",
       label: "Toad's Turnpike",
-      caption: "Traffic under a lit gantry on Toad's Turnpike.",
+      caption: "The library also reports active objects such as traffic, so lights can attach to them.",
       alt: "Toad's Turnpike at night, a bus and a truck ahead under an overhead gantry with pink light.",
     },
     {
       src: "/prognosticator/sm64/05-bay-laser-vista.webp",
       label: "Laser vista",
-      caption: "A high camera angle over the bay, with laser fans and star pars in the haze.",
+      caption: "The scene camera is independent of the game's camera and can film from any position.",
       alt: "A wide high view of the bay with blue laser lines fanning out, pink stars, coin banks, green pipes and a small Mario in the middle.",
     },
     {
       src: "/prognosticator/mk64/06-thwomps-castle.webp",
       label: "Bowser's Castle",
-      caption: "Two Thwomps hang over the checkered floor in amber light.",
+      caption: "Each of the game's 20 courses has its own lighting plot.",
       alt: "Two Thwomps hovering over a red and checkered floor in Bowser's Castle, lit amber, with a small kart below.",
     },
   ] satisfies Shot[],
@@ -349,15 +349,16 @@ export const SCENES: Scene[] = [WAREHOUSE_SCENE, MAINSTAGE_SCENE, STADIUM_SCENE,
 
 export const TESTQ = {
   title: "testq",
-  tagline: "A job queue for every Godot run on my PC.",
+  tagline: "A job queue daemon for Godot test and capture runs on one Windows PC.",
   description:
-    "Dozens of worktrees run Godot tests and captures on one PC, and runs that overlapped slowed each other into fake failures. testq is a small daemon that hands out CPU and GPU slots; every run script asks it before launching Godot.",
+    "Test runs from many git worktrees compete for the same CPU and GPU. Each run script requests slots over local HTTP before it starts an engine. The daemon is a single Python file using only the standard library, with Bash and Node clients.",
   features: [
-    { label: "Shortest first", text: "Job lengths come from past runs, so a 20-second test never waits behind an 11-minute suite." },
-    { label: "Hung runs get killed", text: "A stalled or overdue run is killed and its slot freed." },
-    { label: "Status page", text: "A web page and tray icon show what's running and queued. History in SQLite makes flaky tests easy to spot." },
+    { label: "Scheduling", text: "Shortest job first, using estimates from each job's run history. Waiting jobs gain priority with age." },
+    { label: "Hang detection", text: "Jobs that stop making progress or pass their time limit are killed. Slots held by dead processes are reclaimed in about five seconds." },
+    { label: "Live upgrades", text: "A new daemon process takes over the running jobs, the queue and the open listening socket from the old one." },
+    { label: "Run history", text: "SQLite stores each run's duration, wait reasons and exit status, which feed the estimates and expose flaky tests." },
   ],
-  tags: ["Python", "SQLite", "Node", "Bash", "PowerShell", "Godot"],
+  tags: ["Python", "SQLite", "Win32", "Node", "Bash", "PowerShell"],
   repoUrl: "https://github.com/BigFancyBen/testq",
   image: {
     src: "/testq/page.webp",
@@ -383,25 +384,25 @@ export const SCRANDLE_SHOTS: Shot[] = [
   {
     src: "/scrandle/site-01-pick.webp",
     label: "Pick a plate",
-    caption: "Two plates from the Discord. Pick the one people rated higher.",
+    caption: "Each round shows two photos. The answer is whichever has the higher Glicko rating from Discord votes.",
     alt: "Scrandle round 1 of 10: two plates side by side, a breaded cutlet with sweet potato and a seared steak, with the question of which the channel rated higher",
   },
   {
     src: "/scrandle/site-02-reveal.webp",
     label: "The reveal",
-    caption: "After you pick, you see both ratings, who cooked each plate, and the point gap.",
+    caption: "Ratings are fixed when the puzzle is generated, so every player gets the same answers.",
     alt: "After the pick, both plates show their channel ratings, 1429 and 1571, and the cook's name. The higher plate is outlined green and the page says Right, 142 points in it",
   },
   {
     src: "/scrandle/site-03-midgame.webp",
     label: "Midway through",
-    caption: "Ten rounds a week, with your rights and wrongs tracked along the top.",
+    caption: "Ten rounds per puzzle. Picks are stored in localStorage, so a reload resumes the game.",
     alt: "Round 6 of 10 revealed, with a progress strip of green and red squares along the top and a running score of 5 of 10",
   },
   {
     src: "/scrandle/site-04-score.webp",
     label: "Your score",
-    caption: "Your score to paste into the chat, plus how each of the ten pairs went.",
+    caption: "The end screen lists all ten pairs and copies a text score for Discord.",
     alt: "End screen showing a 7 of 10 score, a Copy score button, and a list of all ten pairs with ratings and thumbnails",
   },
 ];
@@ -411,31 +412,31 @@ export const SCRANBOT_SHOTS: Shot[] = [
   {
     src: "/scranbot/01-matchup.webp",
     label: "Matchup",
-    caption: "Each morning the bot posts two plates from the channel. Votes stay hidden.",
+    caption: "Votes arrive as Discord button interactions and stay hidden until the matchup closes.",
     alt: "Bot card with two numbered food photos side by side, a Detroit-style pizza and fried chicken with fries, each with its name underneath and the matchup number in the corner",
   },
   {
     src: "/scranbot/02-result.webp",
     label: "Result",
-    caption: "A day later: the vote split, who cooked each plate, and the winner.",
+    caption: "Closing a matchup updates both ratings and posts the vote split.",
     alt: "Result card: the same two photos with vote shares of 67 and 33 percent, vote counts, and each cook's name, with the winner outlined in green and the loser dimmed",
   },
   {
     src: "/scranbot/03-ballot.webp",
     label: "Ranking",
-    caption: "A ranking round: five plates to put in order.",
+    caption: "Ranking rounds put up to five photos on one card. Photos are cropped around a focal point found by the classifier.",
     alt: "Ranking card with five numbered food photos in a grid under the header Rank the plates",
   },
   {
     src: "/scranbot/04-ballot-result.webp",
     label: "Ranking result",
-    caption: "The five in finishing order, with each plate's rating change.",
+    caption: "The finishing order from all ballots, with each photo's rating change.",
     alt: "The five photos in finishing order, from 1st to 5th, each with its rating change and the number of ballots in the corner",
   },
   {
     src: "/scranbot/05-standings.webp",
     label: "Standings",
-    caption: "Weekly chef standings: places gained or lost, rating and rating change.",
+    caption: "Weekly standings by cook, with rank and rating changes since the previous week.",
     alt: "Chef standings card: a ranked table with places gained or lost, a NEW tag, the rating, and the rating change for each cook",
   },
 ];
@@ -465,43 +466,43 @@ export const YUT_SHOTS: Shot[] = [
   {
     src: "/yut-hut/01-checkin-report.webp",
     label: "Check-in",
-    caption: "A check-in becomes a Slayer session: kills on task, loot, XP and any level-ups.",
+    caption: "One check-in simulates a combat session: kills, loot, XP and level-ups.",
     alt: "Old School RuneScape style progress card for a check-in: loot icons, XP gained in seven skills, two level-ups and the current Slayer task",
   },
   {
     src: "/yut-hut/03-spoils.webp",
     label: "Spoils",
-    caption: "A full-value check-in opens the day's spoils. Here, a rare magpie impling jar worth 62.4k.",
+    caption: "Reward containers use the game's published loot tables and item prices.",
     alt: "Card for a magpie impling jar opened from a check-in spoils pick, with a rare blue frame and the gems, rings and coins inside",
   },
   {
     src: "/yut-hut/04-clue-casket.webp",
     label: "Clue casket",
-    caption: "Clue scrolls end in a casket. This hard one held a Robin hood hat.",
+    caption: "Clue scroll rewards are added to the same session card.",
     alt: "Check-in card showing a clue casket, an antique lamp, a Robin hood hat unique and 21.3k coins alongside the session's drops and XP",
   },
   {
     src: "/yut-hut/02-level-up.webp",
     label: "Level-up",
-    caption: "Level-ups get the game's own scroll.",
+    caption: "Levels use the game's exact XP table.",
     alt: "RuneScape level-up scroll reading Congratulations, Bramble! Your Slayer level is now 60.",
   },
   {
     src: "/yut-hut/05-character-sheet.webp",
     label: "Stats",
-    caption: "A skills-tab sheet for each player: levels, combat level, armour tier and clue progress.",
+    caption: "Player stats read from D1 and rendered as a PNG by a Next.js route.",
     alt: "Stats sheet in the RuneScape skills-tab style for Bramble: nine skill levels with progress bars, total level 483, combat 78, Dragon tier frame, form dots and clue progress",
   },
   {
     src: "/yut-hut/07-gear.webp",
     label: "Gear",
-    caption: "What a player wears, how much of the set they've collected and the drop they're chasing.",
+    caption: "Equipment bonuses come from the OSRS Wiki and feed the combat formulas.",
     alt: "Gear card for Bramble showing ten worn slots from a Dragon mace to a Kurask head, 21 of 89 pieces collected, chasing an Abyssal whip",
   },
   {
     src: "/yut-hut/06-standings.webp",
     label: "Standings",
-    caption: "Weekly standings, ranked by combat level.",
+    caption: "Weekly standings, generated when the week closes on the Monday cron run.",
     alt: "Week 14 standings table for six players, ranked by combat level with armour tier, form weeks and units",
   },
 ];
@@ -509,61 +510,61 @@ export const YUT_SHOTS: Shot[] = [
 export const MFRS = {
   kicker: "In development",
   title: "Middle Fork Rafting Simulator",
-  tagline: "A co-op rafting game where everyone paddles the same raft.",
+  tagline: "A multiplayer whitewater game in Godot 4.7 with a procedural river and host-authoritative netcode.",
   description:
-    "You and your friends are otters in oversized helmets, hired to get a wedding cake, a beehive or a piano down a generated Idaho canyon in one piece. Built in Godot, with host-authoritative netcode and its own river physics.",
+    "One seeded data structure drives the terrain mesh, the water mesh and the current. Every peer builds the same river from the shared seed, so only moving objects are sent over the network.",
   features: [
-    { label: "Fragile cargo", text: "Every job is something that shouldn't be on a raft. Hit a rock and the cake loses a tier." },
-    { label: "Join by code", text: "A three-word code drops a friend into a trip already on the water." },
-    { label: "Real rapids", text: "Seeded canyons with rocks that pin, holes that trap and waves that launch." },
-    { label: "Rescues", text: "Throw bags and ropes for swimmers and pinned rafts." },
+    { label: "River model", text: "Current speed comes from continuity (Q = width × depth × velocity). The Froude number decides where rapids form, and the hydraulic jump equation sets wave height and spacing." },
+    { label: "Boat physics", text: "Buoyancy and drag are sampled at eight points on the hull against the local water velocity. Paddle force is applied at each blade." },
+    { label: "Netcode", text: "Clients send input at 30 Hz and receive transform snapshots at 20 Hz, extrapolating between them." },
+    { label: "Host migration", text: "If the host disconnects, every peer runs the same election function on the replicated roster, and the new host resumes from its latest snapshot." },
+    { label: "Testing", text: "A headless physics suite runs in eight parallel processes. Two-process tests check host and client sync, late joins and host migration." },
   ],
-  tags: ["Godot 4", "GDScript", "Multiplayer", "Host-authoritative netcode", "Procedural generation"],
+  tags: ["Godot 4.7", "GDScript", "Shaders", "ENet", "Steamworks", "Blender", "Python"],
   shots: [
-    { src: "/mfrs/loop-poster.webp", video: "/mfrs/loop.mp4", label: "On the water", caption: "A full raft squeezing past a rock in a sunny rapid, close enough to count as a near-miss.", alt: "Six otters paddling a raft through white water between two boulders, with a merit badge and a near-miss card on screen" },
-    { src: "/mfrs/01-wave.webp", label: "Big water", caption: "Launching off a standing wave, two of the crew going over the stern.", alt: "A raft launching off a standing wave with two otters thrown over the stern, an inner tube floating in the foreground" },
-    { src: "/mfrs/02-cargo.webp", label: "Jobs", caption: "Delivering a wedding cake downriver. The tag shows the distance to the take-out and how much cake is left.", alt: "Six otters paddling a raft with a wedding cake aboard, a tag above reading take-out 450 m, wedding cake 69%" },
-    { src: "/mfrs/03-takeout.webp", label: "The take-out", caption: "Jobs end at a flag on a gravel beach.", alt: "A raft with its cargo aboard coming in toward the take-out sign on a gravel beach, rubber ducks floating by" },
-    { src: "/mfrs/04-trip-board.webp", label: "Trip board", caption: "Pick a job, see who's in the crew, and send the trip code to a friend.", alt: "The trip board listing the day's jobs, the party of four, and a three-word trip code" },
-    { src: "/mfrs/05-rope-rescue.webp", label: "Rope rescue", caption: "Two otters hauling a pinned raft off a rock while a swimmer waits.", alt: "Two otters on a rock holding a rope out to a raft pinned in the current, a golden rubber duck floating past" },
-    { src: "/mfrs/06-hats.webp", label: "The crew", caption: "Merit badges unlock hats, like the wizard hat and traffic cone here.", alt: "Otters in life jackets paddling a raft wearing a wizard hat, top hat, traffic cone, viking helm and sombrero" },
-    { src: "/mfrs/07-ledge-drop.webp", label: "Ledge drop", caption: "A raft flipped below a ledge, with one otter on a rock holding out a rope.", alt: "A flipped raft in the pour below a ledge, its crew in the water around it and one otter on a rock holding a rope out to the boat" },
+    { src: "/mfrs/loop-poster.webp", video: "/mfrs/loop.mp4", label: "On the water", caption: "Hull probes sample the same water surface that is drawn, so the raft pitches over waves with no scripted motion.", alt: "Six otters paddling a raft through white water between two boulders, with a merit badge and a near-miss card on screen" },
+    { src: "/mfrs/01-wave.webp", label: "Big water", caption: "Standing wave height and spacing are computed from water depth and current speed.", alt: "A raft launching off a standing wave with two otters thrown over the stern, an inner tube floating in the foreground" },
+    { src: "/mfrs/02-cargo.webp", label: "Jobs", caption: "Cargo takes a share of the hull's collision damage. The tag shows remaining distance and cargo condition.", alt: "Six otters paddling a raft with a wedding cake aboard, a tag above reading take-out 450 m, wedding cake 69%" },
+    { src: "/mfrs/03-takeout.webp", label: "The take-out", caption: "Jobs end at a take-out at a set distance down the generated river.", alt: "A raft with its cargo aboard coming in toward the take-out sign on a gravel beach, rubber ducks floating by" },
+    { src: "/mfrs/04-trip-board.webp", label: "Trip board", caption: "Job selection, crew list and the join code for the session.", alt: "The trip board listing the day's jobs, the party of four, and a three-word trip code" },
+    { src: "/mfrs/05-rope-rescue.webp", label: "Rope rescue", caption: "Ropes use Verlet integration with position constraints and are replicated at 20 Hz.", alt: "Two otters on a rock holding a rope out to a raft pinned in the current, a golden rubber duck floating past" },
+    { src: "/mfrs/06-hats.webp", label: "The crew", caption: "Characters are defined as signed distance shapes in Python, then meshed and skinned through Blender.", alt: "Otters in life jackets paddling a raft wearing a wizard hat, top hat, traffic cone, viking helm and sombrero" },
+    { src: "/mfrs/07-ledge-drop.webp", label: "Ledge drop", caption: "Thrown crew become eight-point Verlet ragdolls. Below a ledge, the flow field recirculates upstream.", alt: "A flipped raft in the pour below a ledge, its crew in the water around it and one otter on a rock holding a rope out to the boat" },
   ] satisfies Shot[],
 };
 
 export const OATHKEEP = {
-  kicker: "Testing on Android",
   title: "Oathkeep",
-  tagline: "A guild chat app with a co-op idle ARPG built around a daily check-in.",
+  tagline: "An Android guild chat app with an asynchronous co-op RPG, built in Godot on a Cloudflare Workers backend.",
   description:
-    "Once a day the guild is asked whether they kept their oath: a run, a lift, twenty minutes of practice. Checking in powers your hero, the guild's hearth and the weekly raid, and fights play out while you're away.",
+    "Combat is a pure function of the character, the enemies and a random seed. A replay stores only those inputs and a hash of the result, and any client can recompute the fight from them.",
   features: [
-    { label: "Builds", text: "Any support gem on any skill, a hundred-star constellation with rule-breaking keystones, free respecs." },
-    { label: "Fight breakdowns", text: "DPS, damage taken and biggest hit after every fight. Fights are seeded, so anyone can replay yours." },
-    { label: "Endgame", text: "Twelve zones, then the Unlit Depths: endless levels with a boss every ten." },
-    { label: "Rest days are fine", text: "Power comes from the last two weeks, so a day off costs nothing." },
+    { label: "Server authority", text: "The app predicts each action locally. A headless Godot process runs the same rules on the server, and the save is written to D1 with a compare-and-swap." },
+    { label: "Deterministic math", text: "Power, exponential, log and trig functions are reimplemented with basic IEEE operations, because platform math libraries differ in the last bit." },
+    { label: "Over-the-air patches", text: "The app downloads RSA-signed resource packs from R2, so script, art and data changes need no new APK." },
+    { label: "Backend", text: "A Worker handles the API and scheduled jobs. D1 holds state, R2 holds media, and Durable Objects run live presence and the WebSocket link to the game server." },
   ],
-  tags: ["Godot 4.7", "GDScript", "Android", "Cloudflare Workers", "Async co-op"],
+  tags: ["Godot 4.7", "GDScript", "Android", "TypeScript", "Cloudflare Workers", "D1", "R2", "Durable Objects"],
   fights: [
     {
       src: "/oathkeep/01-unlit-hall.webp",
       video: "/oathkeep/unlit-hall.mp4",
       label: "The Unlit Hall",
-      caption: "A Court of Bones skeleton army fighting the final zone's boss.",
+      caption: "The fight is simulated first. This view plays back its event log.",
       alt: "A swarm of skeleton minions surrounds the Unlit Hall's boss on a purple stone arena, huge damage numbers bursting over them, until the Victory card appears.",
     },
     {
       src: "/oathkeep/02-court-of-bones.webp",
       video: "/oathkeep/court-of-bones.mp4",
       label: "Court of Bones",
-      caption: "The minions do all the damage and kill the Oathbreaker in under six seconds.",
+      caption: "A minion build. Units are simulated in fixed 0.1 second ticks.",
       alt: "A crowd of skeleton minions overwhelms a caped, crowned boss in a torchlit arena, ending on a Victory card with no damage taken.",
     },
     {
       src: "/oathkeep/03-thunderclap-loop.webp",
       video: "/oathkeep/thunderclap-loop.mp4",
       label: "Thunderclap Loop",
-      caption: "A trigger build where the slowest spell fires at the fastest rate.",
+      caption: "A trigger build, where one skill's hits cast another.",
       alt: "A lone hero chains spell blasts through three waves and a crowned boss in a torchlit arena, then a Victory card shows.",
     },
   ] satisfies Shot[],
@@ -571,31 +572,31 @@ export const OATHKEEP = {
     {
       src: "/oathkeep/town.webp",
       label: "Town",
-      caption: "Each feature is a building you walk to. Tap the seal at the bottom to check in for the day.",
+      caption: "The town is the app's navigation: each building opens a feature.",
       alt: "A pixel-art town square with an observatory, bell tower, war room, dormitory and road gate around a campfire, and an I kept my oath seal at the bottom.",
     },
     {
       src: "/oathkeep/oath-kept.webp",
       label: "Oath kept",
-      caption: "What checking in earned you: Mettle, your hero's patrol haul and the guild's hearth bonus.",
+      caption: "Rewards are rolled from a seed tied to the player and the event, so a retry returns the same result.",
       alt: "The Oath kept sheet listing Mettle, this week's oaths, Vigil, patrol yield, caskets waiting and the guild hearth bonus.",
     },
     {
       src: "/oathkeep/skills.webp",
       label: "Skills",
-      caption: "Four skill gems, each with a row of supports and its DPS.",
+      caption: "Skill and support gems are data tables compiled into one set of combat stats, which also gives the DPS figures.",
       alt: "The Skills screen: Cinderbolt, Cleave, Raise Oathbones and Rimeburst, each with support gem sockets and a DPS figure.",
     },
     {
       src: "/oathkeep/constellation.webp",
       label: "Constellation",
-      caption: "Six branches of stars, with keystones that break the rules.",
+      caption: "The passive tree's graph and layout are generated from a data table with six branches.",
       alt: "A radial star map with six branches named Iron, Blood, Shadow, Storm, Arcane and Command, and a glowing allocated path.",
     },
     {
       src: "/oathkeep/guild-chat.webp",
       label: "Guild chat",
-      caption: "A photo check-in in #oaths. Guildmates can send boons to whoever posted it.",
+      caption: "Guild channels with photo and video uploads stored in R2.",
       alt: "The #oaths channel: a guildmate's check-in reading bike commute counts, with a sunset photo and five boon buttons.",
     },
   ] satisfies Shot[],
@@ -607,31 +608,29 @@ export const OATHKEEP = {
  */
 export const SUMMARIES = {
   prognosticator:
-    "A DJ companion for VirtualDJ. It tags the library by key, BPM and vibe, shows what mixes next, and runs DMX lights, OBS and Godot visualizers on the beat.",
-  oathkeep:
-    "A guild chat app with an async co-op idle ARPG built in. A daily check-in powers your hero, the guild and the weekly raid.",
+    "A desktop app that runs DMX lights, OBS and Godot visualizers from VirtualDJ's live beat data, with a searchable music library.",
   hobbitHouse:
-    "Phone control for a living-room mini PC: games, streaming, a TV music visualizer, lights and Kodi. A QR code turns a guest's phone into a controller.",
+    "A phone-first web app and Node service that control a Linux mini PC: game streaming, Kodi, Zigbee lights, Spotify and a TV music visualizer.",
   scrandle:
-    "A weekly game made from friends' dinner photos: ten pairs of plates, pick the one the group rated higher.",
+    "A photo-guessing web game. A Cloudflare Worker draws ten pairs twice a week and publishes them as a JSON file that the Next.js page reads.",
   scranbot:
-    "The Discord bot behind Scrandle: a daily food matchup with hidden votes, then the result, and weekly standings.",
+    "A Discord bot on Cloudflare Workers that collects food photos from a channel, runs daily votes on them and keeps the ratings.",
   yutHut:
-    "A Discord bot that turns workout check-ins into Old School RuneScape Slayer sessions, run on the game's real XP and drop tables.",
+    "A Discord bot that converts workout check-ins into simulated Old School RuneScape combat sessions.",
   commander:
-    "Touch-friendly Commander scorekeeper: life, poison and commander damage for four players.",
+    "Tracks life, poison and commander damage for four players. State persists in localStorage, and the Screen Wake Lock API keeps the display on.",
   tutorHelper:
-    "Filter an Archidekt decklist by mana cost and card type, with Scryfall art.",
+    "Imports an Archidekt decklist through a server route and filters it by mana cost and card type, using cached Scryfall card data.",
   tokenHelper:
-    "Finds every token a deck can make and tracks them on the battlefield.",
+    "Finds every token a deck can make from Scryfall's related-card data, removes duplicates and tracks them during play.",
   floatwise:
-    "Float trip planner: hourly forecasts, live Yellowstone River flow and a map of put-ins and take-outs.",
+    "Loads hourly Open-Meteo forecasts for several locations in parallel, with live Yellowstone River flow from the USGS API and a Leaflet map of saved waypoints.",
   dotaRandomizer:
-    "Two canvas wheels spin up a random hero and item from live OpenDota data.",
+    "Two canvas wheels filled from the OpenDota API, with sound effects synthesized in Web Audio.",
   irlscape:
-    "Old School RuneScape's UI over a live camera feed, with Twitch chat and Joycon controls.",
+    "Old School RuneScape's interface composited over a live camera feed, with Twitch chat and Joy-Con input.",
   osrsProgress:
-    "An API that renders Old School RuneScape progress reports from collection log data.",
+    "A Nitro API that builds Old School RuneScape progress reports as SVG and rasterizes them to PNG with resvg.",
 };
 
 /**
@@ -640,19 +639,36 @@ export const SUMMARIES = {
  */
 export const PROGNOSTICATOR_CARD = {
   title: "Prognosticator",
-  tags: ["Electron", "React", "TypeScript", "Node", "Godot", "DMX", "OBS", "Tailwind", "VirtualDJ"],
+  features: [
+    { label: "Beat clock", text: "A C++ VirtualDJ plugin streams timestamped beat frames over TCP at about 40 Hz. Visualizers estimate the clock offset from the timestamps, which cut average beat lag from 7.7 ms to 0.7 ms in a simulated feed." },
+    { label: "DMX output", text: "Art-Net, ENTTEC USB and virtual universes. All changes on a beat are batched into one frame per universe." },
+    { label: "Audio analysis", text: "Band-power analysis labels each track's intro, builds, breakdowns and drops. A MAEST model tags genre through ONNX Runtime in a low-priority process." },
+    { label: "App state", text: "The main process owns a Zustand store and syncs it to the React renderer over IPC. The library database is SQLite compiled to WebAssembly." },
+    { label: "Agent access", text: "A local MCP server exposes the library, lights, mixer and OBS controls as tools." },
+  ],
+  tags: ["Electron", "React", "TypeScript", "C++", "Zustand", "SQLite", "ONNX Runtime", "Art-Net", "OBS WebSocket", "Tailwind"],
 };
 
 export const HOBBIT_HOUSE = {
   title: "hobbit.house",
-  href: "https://github.com/BigFancyBen/hobbit-ccp",
-  tags: ["React", "Docker", "Linux", "MQTT"],
+  features: [
+    { label: "Lights", text: "Zigbee2MQTT state is pushed to clients over server-sent events. Each snapshot has a revision number, so clients discard stale updates." },
+    { label: "Phone gamepad", text: "A QR code opens a controller page that sends input over a WebSocket at about 60 Hz. A Python service exposes each phone as an Xbox 360 controller through Linux uinput." },
+    { label: "TV visualizer", text: "Butterchurn renders in WebGL in a kiosk browser, using the system's audio output as its input." },
+    { label: "Deployment", text: "Ansible configures the machine and deploys updates. Nginx, Mosquitto and Zigbee2MQTT run in Docker Compose." },
+  ],
+  tags: ["React", "TypeScript", "Node", "Python", "MQTT", "Docker", "Ansible", "Linux"],
 };
 
 export const VISUALIZER_SCENES = {
   title: "Visualizer scenes",
+  tagline: "Native Godot scenes driven by the same DMX data as the physical lights.",
   description:
-    "Godot scenes wired to Prognosticator's beat grid and DMX output. The show that runs my real lights runs the virtual ones, so the same set plays in every venue.",
+    "Each scene runs in its own engine process and sends frames to OBS over Spout.",
+  features: [
+    { label: "Shared DMX kit", text: "Fixtures render only what their DMX channels say. All scenes use the same 104 slots at fixed addresses, so one lighting program runs in any scene." },
+    { label: "Shared beat clock", text: "Animation phase is computed from the absolute beat position, so it cannot drift or jump when a track loops." },
+  ],
 };
 
 export const MFRS_LINKS = {
@@ -661,8 +677,6 @@ export const MFRS_LINKS = {
 
 export const TESTQ_LINK = { label: "Source on GitHub", href: TESTQ.repoUrl };
 
-export const HOBBIT_HOUSE_LINK = { label: "Source on GitHub", href: HOBBIT_HOUSE.href };
-
 export const SCRANDLE = {
   title: "Scrandle",
   href: "/scrandle/play",
@@ -670,30 +684,39 @@ export const SCRANDLE = {
     { label: "Play this week's round", href: "/scrandle/play" },
     { label: "Build plan", href: "/scrandle" },
   ],
+  features: [
+    { label: "Pair selection", text: "No photo repeats within a puzzle, two photos by the same person are never paired, and ratings must differ by at least 15 points." },
+    { label: "Delivery", text: "The puzzle is one JSON file in R2, revalidated every five minutes. Playing it makes no API or database calls." },
+  ],
   tags: ["Next.js", "TypeScript", "Tailwind", "Cloudflare R2"],
 };
 
 export const SCRANBOT = {
   title: "Scranbot",
-  tags: ["Cloudflare Workers", "D1", "R2", "Discord", "TypeScript"],
+  features: [
+    { label: "Ratings", text: "Glicko-1, which stores a rating deviation per photo. New photos move quickly and established ones stay stable." },
+    { label: "Image classification", text: "Claude Haiku returns a category, a dish type and a bounding box for each photo. The box sets the crop on the cards." },
+    { label: "Card rendering", text: "Next.js routes render the cards as PNGs behind HMAC-signed URLs, because the Workers free tier allows 10 ms of CPU per request." },
+    { label: "Interactions", text: "Discord requests are verified with Ed25519. Votes are upserts, so changing a pick replaces the old one." },
+  ],
+  tags: ["Cloudflare Workers", "D1", "R2", "Claude API", "Discord API", "TypeScript"],
 };
 
 export const YUT_HUT = {
   title: "Yut Hut",
   features: [
-    { label: "Two a week", text: "The first two check-ins a week count in full. Rest days cost nothing." },
-    { label: "Morning check-in", text: "A yes-or-no post that fills in as people answer." },
-    { label: "Real game data", text: "Monsters, drop rates and gear straight from the OSRS Wiki." },
-    { label: "Goals", text: "Clue caskets, gear drops, a quest and a weekly group boss." },
+    { label: "Game data", text: "A script converts monster stats, drop tables and gear bonuses from the OSRS Wiki into JSON used by the Worker." },
+    { label: "Combat model", text: "Max hit, accuracy and XP follow the game's published formulas. Drops are rolled from a seeded generator, so a retried check-in returns the same loot." },
+    { label: "Balance testing", text: "A test harness runs six simulated players through a year of play against a local D1 database and a mock Discord server." },
+    { label: "Scheduling", text: "One hourly cron run handles the daily rollover, the morning post, reminders and the weekly reset." },
   ],
-  tags: ["Cloudflare Workers", "D1", "R2", "Discord", "Next.js", "TypeScript"],
+  tags: ["Cloudflare Workers", "D1", "R2", "Discord API", "Next.js", "TypeScript"],
   rulesLink: { label: "Read the rules", href: "/yut-hut" },
 };
 
 export const MTG_GROUP = {
   title: "Magic: The Gathering",
-  tagline: "Tools for Commander players and deck builders",
-  tags: ["Next.js", "React", "Vercel"],
+  tags: ["Next.js", "React", "Scryfall API"],
   apps: [
     { title: "MTG Commander Scorekeeper", description: SUMMARIES.commander, href: "/commander" },
     { title: "Magic Tutor Helper", description: SUMMARIES.tutorHelper, href: "/tutor-helper" },
@@ -710,7 +733,7 @@ export const FLOATWISE = {
 export const DOTA_RANDOMIZER = {
   title: "Dota 2 Randomizer",
   href: "/dota-randomizer",
-  tags: ["Next.js", "Canvas", "OpenDota"],
+  tags: ["Next.js", "Canvas", "Web Audio", "OpenDota"],
 };
 
 export const IRLSCAPE = {
@@ -736,7 +759,7 @@ export const SMALL_PROJECTS: SmallProject[] = [
     id: "commander",
     ...MTG_GROUP.apps[0],
     linkLabel: "Open the scorekeeper",
-    tags: MTG_GROUP.tags,
+    tags: ["Next.js", "React", "Screen Wake Lock API"],
     image: {
       src: "/magic/commander.webp",
       alt: "The Commander scorekeeper: four players' life totals in a two-by-two grid, each with plus and minus buttons",
@@ -809,7 +832,7 @@ export const SMALL_PROJECTS: SmallProject[] = [
     id: "osrs-progress",
     title: "OSRS Progress Generator",
     description: SUMMARIES.osrsProgress,
-    tags: [],
+    tags: ["Node", "Nitro", "SQLite", "resvg"],
     image: { src: "/osrsprogs/progresspic.webp", alt: "OSRS progress report", width: 330, height: 285 },
   },
 ];
@@ -844,14 +867,14 @@ export const SMALL_PROJECTS_TITLE = "Smaller projects";
  * the same entry (museum/projectDetails.ts). A field left out here is on neither.
  */
 export const SECTION_COPY: Record<Exclude<SectionId, "more">, SectionCopy> = {
-  mfrs: { title: MFRS.title, status: MFRS.kicker, lede: MFRS.tagline, description: MFRS.description, tags: MFRS.tags, links: [MFRS_LINKS.river] },
-  prognosticator: { title: PROGNOSTICATOR_CARD.title, lede: SUMMARIES.prognosticator, tags: PROGNOSTICATOR_CARD.tags },
+  mfrs: { title: MFRS.title, status: MFRS.kicker, lede: MFRS.tagline, description: MFRS.description, features: MFRS.features, tags: MFRS.tags, links: [MFRS_LINKS.river] },
+  prognosticator: { title: PROGNOSTICATOR_CARD.title, lede: SUMMARIES.prognosticator, features: PROGNOSTICATOR_CARD.features, tags: PROGNOSTICATOR_CARD.tags },
   /* The scenes keep the id the museum's exhibit links to: /#warehouse. */
-  warehouse: { title: VISUALIZER_SCENES.title, lede: VISUALIZER_SCENES.description },
+  warehouse: { title: VISUALIZER_SCENES.title, lede: VISUALIZER_SCENES.tagline, description: VISUALIZER_SCENES.description, features: VISUALIZER_SCENES.features },
   testq: { title: TESTQ.title, lede: TESTQ.tagline, description: TESTQ.description, features: TESTQ.features, tags: TESTQ.tags, links: [TESTQ_LINK] },
-  scrandle: { title: SCRANDLE.title, lede: SUMMARIES.scrandle, tags: SCRANDLE.tags, links: SCRANDLE.links },
-  scranbot: { title: SCRANBOT.title, lede: SUMMARIES.scranbot, tags: SCRANBOT.tags },
+  scrandle: { title: SCRANDLE.title, lede: SUMMARIES.scrandle, features: SCRANDLE.features, tags: SCRANDLE.tags, links: SCRANDLE.links },
+  scranbot: { title: SCRANBOT.title, lede: SUMMARIES.scranbot, features: SCRANBOT.features, tags: SCRANBOT.tags },
   "yut-hut": { title: YUT_HUT.title, lede: SUMMARIES.yutHut, features: YUT_HUT.features, tags: YUT_HUT.tags, links: [YUT_HUT.rulesLink] },
-  "hobbit-house": { title: HOBBIT_HOUSE.title, lede: SUMMARIES.hobbitHouse, tags: HOBBIT_HOUSE.tags, links: [HOBBIT_HOUSE_LINK] },
-  oathkeep: { title: OATHKEEP.title, status: OATHKEEP.kicker, lede: OATHKEEP.tagline, description: OATHKEEP.description, features: OATHKEEP.features, tags: OATHKEEP.tags },
+  "hobbit-house": { title: HOBBIT_HOUSE.title, lede: SUMMARIES.hobbitHouse, features: HOBBIT_HOUSE.features, tags: HOBBIT_HOUSE.tags },
+  oathkeep: { title: OATHKEEP.title, lede: OATHKEEP.tagline, description: OATHKEEP.description, features: OATHKEEP.features, tags: OATHKEEP.tags },
 };

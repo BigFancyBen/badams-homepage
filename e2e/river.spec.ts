@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test';
 test('a join link shows the game to somebody who does not have it', async ({ page }) => {
   await page.goto('/river/join/FrothGorgeSurf');
 
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('seat');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Join this trip');
   await expect(page.getByRole('link', { name: /itch\.io/i }).first()).toBeVisible();
 
   // The trip code survives for anyone who owns the game and has to type it in,
@@ -52,14 +52,14 @@ test('a code the game would refuse lands on the game rather than a 404', async (
   const response = await page.goto('/river/join/203.0.113.7:27015');
 
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('One raft');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Multiplayer whitewater');
 });
 
 test('a code minted without the wordlist still opens', async ({ page }) => {
   // What the meetup server hands out when NORAY_ENABLE_WORDS_OID is unset.
   await page.goto('/river/join/V1StGXR8_Z5jdHi6B-myT');
 
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('seat');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Join this trip');
   await expect(page.getByText('V1StGXR8_Z5jdHi6B-myT').first()).toBeVisible();
 });
 
@@ -95,5 +95,5 @@ test('a secret from a build we do not know falls back to the plain page', async 
   await page.goto('/river/_discord/join?secret=someoneelse:Whatever');
 
   await expect(page).toHaveURL(/\/river$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('One raft');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Multiplayer whitewater');
 });
