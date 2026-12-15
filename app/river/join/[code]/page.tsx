@@ -22,7 +22,7 @@ export async function generateMetadata({
   if (!isTripCode(code)) return { robots };
   return {
     title: `Join ${code} — Middle Fork Rafting Simulator`,
-    description: `Somebody is on the water on trip ${code}. There is a seat on the boat.`,
+    description: `Join link for trip ${code}. An installed copy of the game opens it directly.`,
     robots,
   };
 }

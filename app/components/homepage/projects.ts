@@ -534,7 +534,6 @@ export const MFRS = {
 };
 
 export const OATHKEEP = {
-  kicker: "Testing on Android",
   title: "Oathkeep",
   tagline: "An Android guild chat app with an asynchronous co-op RPG, built in Godot on a Cloudflare Workers backend.",
   description:
@@ -652,7 +651,6 @@ export const PROGNOSTICATOR_CARD = {
 
 export const HOBBIT_HOUSE = {
   title: "hobbit.house",
-  href: "https://github.com/BigFancyBen/hobbit-ccp",
   features: [
     { label: "Lights", text: "Zigbee2MQTT state is pushed to clients over server-sent events. Each snapshot has a revision number, so clients discard stale updates." },
     { label: "Phone gamepad", text: "A QR code opens a controller page that sends input over a WebSocket at about 60 Hz. A Python service exposes each phone as an Xbox 360 controller through Linux uinput." },
@@ -678,8 +676,6 @@ export const MFRS_LINKS = {
 };
 
 export const TESTQ_LINK = { label: "Source on GitHub", href: TESTQ.repoUrl };
-
-export const HOBBIT_HOUSE_LINK = { label: "Source on GitHub", href: HOBBIT_HOUSE.href };
 
 export const SCRANDLE = {
   title: "Scrandle",
@@ -879,6 +875,6 @@ export const SECTION_COPY: Record<Exclude<SectionId, "more">, SectionCopy> = {
   scrandle: { title: SCRANDLE.title, lede: SUMMARIES.scrandle, features: SCRANDLE.features, tags: SCRANDLE.tags, links: SCRANDLE.links },
   scranbot: { title: SCRANBOT.title, lede: SUMMARIES.scranbot, features: SCRANBOT.features, tags: SCRANBOT.tags },
   "yut-hut": { title: YUT_HUT.title, lede: SUMMARIES.yutHut, features: YUT_HUT.features, tags: YUT_HUT.tags, links: [YUT_HUT.rulesLink] },
-  "hobbit-house": { title: HOBBIT_HOUSE.title, lede: SUMMARIES.hobbitHouse, features: HOBBIT_HOUSE.features, tags: HOBBIT_HOUSE.tags, links: [HOBBIT_HOUSE_LINK] },
-  oathkeep: { title: OATHKEEP.title, status: OATHKEEP.kicker, lede: OATHKEEP.tagline, description: OATHKEEP.description, features: OATHKEEP.features, tags: OATHKEEP.tags },
+  "hobbit-house": { title: HOBBIT_HOUSE.title, lede: SUMMARIES.hobbitHouse, features: HOBBIT_HOUSE.features, tags: HOBBIT_HOUSE.tags },
+  oathkeep: { title: OATHKEEP.title, lede: OATHKEEP.tagline, description: OATHKEEP.description, features: OATHKEEP.features, tags: OATHKEEP.tags },
 };

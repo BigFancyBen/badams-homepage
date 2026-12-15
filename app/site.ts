@@ -44,7 +44,7 @@ export const INDEXED_PAGES = [
     path: "/river",
     title: "Middle Fork Rafting Simulator",
     description:
-      "Multiplayer whitewater. You and your friends crew one boat down a procedurally generated river canyon, carrying a job's cargo to the take-out.",
+      "A multiplayer whitewater game in Godot 4.7. Every player generates the same river from a shared seed, and the host simulates the raft against the local current.",
   },
   {
     path: "/commander",
