@@ -185,7 +185,7 @@ const FACTS = [
   "River generated from a seed",
   "Host-authoritative netcode",
   "Host migration",
-  "Three-word join codes",
+  "Readable join codes",
 ];
 
 function Facts() {
