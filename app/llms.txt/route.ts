@@ -1,11 +1,17 @@
 import { AUTHOR, INDEXED_PAGES, SITE_DESCRIPTION, SITE_NAME, absoluteUrl } from "../site";
 import {
+  HOBBIT_HOUSE,
   MFRS,
   OATHKEEP,
+  PROGNOSTICATOR_CARD,
   PROGNOSTICATOR_SCREENSHOTS,
+  SCENES,
+  SCRANBOT,
+  SCRANDLE,
   SUMMARIES,
   TESTQ,
-  SCENES,
+  VISUALIZER_SCENES,
+  YUT_HUT,
 } from "../components/homepage/projects";
 
 /**
@@ -23,6 +29,11 @@ interface Feature {
 
 function features(items: readonly Feature[]): string {
   return items.map((f) => `- **${f.label}.** ${f.text}`).join("\n");
+}
+
+/** A summary, the implementation notes under it, and the stack. */
+function technical(summary: string, card: { features: readonly Feature[]; tags: readonly string[] }): string {
+  return `${summary}\n\n${features(card.features)}\n\nBuilt with: ${card.tags.join(", ")}.`;
 }
 
 function project(title: string, body: string, links: [string, string][] = []): string {
@@ -51,9 +62,13 @@ Built with: ${OATHKEEP.tags.join(", ")}.`,
     ),
     project(
       "Prognosticator",
-      `${SUMMARIES.prognosticator}\n\n${features(
+      `${technical(SUMMARIES.prognosticator, PROGNOSTICATOR_CARD)}\n\nScreens:\n\n${features(
         PROGNOSTICATOR_SCREENSHOTS.map((s) => ({ label: s.label, text: s.description })),
       )}`,
+    ),
+    project(
+      `Prognosticator: ${VISUALIZER_SCENES.title}`,
+      `${VISUALIZER_SCENES.tagline} ${VISUALIZER_SCENES.description}\n\n${features(VISUALIZER_SCENES.features)}`,
     ),
     ...SCENES.map((scene) =>
       project(`Prognosticator visualizer: ${scene.title}`, `${scene.description}
@@ -65,12 +80,12 @@ Built with: ${scene.tags.join(", ")}.`),
       `${TESTQ.tagline} ${TESTQ.description}\n\n${features(TESTQ.features)}\n\nBuilt with: ${TESTQ.tags.join(", ")}.`,
       [["Source", TESTQ.repoUrl]],
     ),
-    project("hobbit.house", SUMMARIES.hobbitHouse, [
+    project("hobbit.house", technical(SUMMARIES.hobbitHouse, HOBBIT_HOUSE), [
       ["Source", "https://github.com/BigFancyBen/hobbit-ccp"],
     ]),
-    project("Scrandle", SUMMARIES.scrandle, [["Build plan", absoluteUrl("/scrandle")]]),
-    project("Scranbot", SUMMARIES.scranbot),
-    project("Yut Hut", SUMMARIES.yutHut),
+    project("Scrandle", technical(SUMMARIES.scrandle, SCRANDLE), [["Build plan", absoluteUrl("/scrandle")]]),
+    project("Scranbot", technical(SUMMARIES.scranbot, SCRANBOT)),
+    project("Yut Hut", technical(SUMMARIES.yutHut, YUT_HUT)),
     project("MTG Commander Scorekeeper", SUMMARIES.commander, [["Open", absoluteUrl("/commander")]]),
     project("Magic Tutor Helper", SUMMARIES.tutorHelper, [["Open", absoluteUrl("/tutor-helper")]]),
     project("MTG Token Helper", SUMMARIES.tokenHelper, [["Open", absoluteUrl("/token-helper")]]),

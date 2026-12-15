@@ -96,14 +96,14 @@ test.describe('homepage', () => {
   test('a gallery chip swaps the picture and its caption, and the arrows step through', async ({ page }) => {
     await page.goto('/');
     const section = page.locator('#prognosticator');
-    await expect(section.getByText("Live BPM and key from VirtualDJ's decks")).toBeVisible();
+    await expect(section.getByText('Live deck state from the VirtualDJ plugin')).toBeVisible();
     const chip = section.getByRole('button', { name: 'Library', exact: true });
     await chip.click();
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
     await expect(section.getByRole('img', { name: "Prognosticator's Library screen" })).toBeVisible();
-    await expect(section.getByText('Spotify playlists, downloaded and tagged')).toBeVisible();
+    await expect(section.getByText('Playlists sync from the Spotify API')).toBeVisible();
     await section.getByRole('button', { name: 'Next' }).click();
-    await expect(section.getByRole('button', { name: 'Vibes', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(section.getByRole('button', { name: 'Song detail', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await section.getByRole('button', { name: 'Previous' }).click();
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
   });
@@ -112,16 +112,16 @@ test.describe('homepage', () => {
     await page.goto('/');
     const section = page.locator('#mfrs');
     await section.scrollIntoViewIfNeeded();
-    await expect(section.getByText('A full raft squeezing past a rock')).toBeVisible();
+    await expect(section.getByText('Hull probes sample the same water surface that is drawn')).toBeVisible();
     await expect(section.getByRole('button', { name: 'On the water' })).toHaveCount(0);
     await section.getByRole('button', { name: 'Pause video' }).click();
     await expect(section.locator('video')).toHaveCount(0);
     await expect(section.getByRole('button', { name: 'Play video' })).toBeVisible();
     await section.getByRole('button', { name: 'Next' }).click();
     await expect(section.getByRole('img', { name: /A raft launching off a standing wave/ })).toBeVisible();
-    await expect(section.getByText('Launching off a standing wave')).toBeVisible();
+    await expect(section.getByText('Standing wave height and spacing are computed')).toBeVisible();
     await section.getByRole('button', { name: 'Previous' }).click();
-    await expect(section.getByText('A full raft squeezing past a rock')).toBeVisible();
+    await expect(section.getByText('Hull probes sample the same water surface that is drawn')).toBeVisible();
   });
 
   test('the scene picker shows one scene at a time', async ({ page }) => {

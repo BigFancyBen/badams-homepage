@@ -56,11 +56,11 @@ test.describe('museum project details (no scene)', () => {
     await expect(p).toHaveAccessibleName(/Middle Fork Rafting Simulator/);
     await expect(p.getByRole('heading', { name: 'Middle Fork Rafting Simulator', level: 2 })).toBeVisible();
     await unfold(page);
-    await expect(p).toContainText('A co-op rafting game where everyone paddles the same raft.');
-    await expect(p).toContainText('You and your friends are otters in oversized helmets');
-    /* Only what the homepage's section shows: it has no feature list, so neither has the panel. */
-    await expect(p).not.toContainText('Join by code.');
-    await expect(p).toContainText('Host-authoritative netcode');
+    await expect(p).toContainText('A multiplayer whitewater game in Godot 4.7');
+    await expect(p).toContainText('One seeded data structure drives the terrain mesh');
+    /* The same feature list and tags as the homepage's section. */
+    await expect(p).toContainText('Host migration');
+    await expect(p).toContainText('Steamworks');
     await expect(p.getByRole('link', { name: /Game page/ })).toHaveAttribute('target', '_blank');
     await expect(p.getByRole('link', { name: /itch\.io/ })).toHaveCount(0);
     /* Opening it does not touch the tour. */
