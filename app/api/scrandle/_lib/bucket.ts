@@ -10,8 +10,10 @@ const DISHES = `${BUCKET_BASE}/dishes/`;
  * Where the weekly game loads a photograph from: the site's own resized copy
  * (see ../plate/[file]/route.ts) when it is one of the bucket's, and the
  * address as given otherwise, which only happens against a local fixture.
+ * "large" is the copy for a photograph that fills the screen.
  */
-export function plateSrc(image: string): string {
+export function plateSrc(image: string, size?: "large"): string {
   const file = image.startsWith(DISHES) ? image.slice(DISHES.length) : "";
-  return PLATE_FILE.test(file) ? `/api/scrandle/plate/${file}` : image;
+  if (!PLATE_FILE.test(file)) return image;
+  return `/api/scrandle/plate/${file}${size === "large" ? "/large" : ""}`;
 }
