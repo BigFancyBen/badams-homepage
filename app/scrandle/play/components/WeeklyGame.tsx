@@ -31,8 +31,8 @@ interface WeeklyGameProps {
  * finished, and a pick cannot be taken back by reloading. Coming back to a
  * finished one says so, and earlier puzzles' scores are kept alongside.
  *
- * There are two layouts: the ordinary page, and one where the pair covers the
- * whole screen with the controls laid over it.
+ * There are two layouts: the default, where the pair covers the whole screen
+ * with the controls laid over it, and an ordinary page.
  */
 export function WeeklyGame({ puzzle }: WeeklyGameProps) {
   const total = puzzle.rounds.length;

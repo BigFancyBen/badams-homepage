@@ -40,14 +40,14 @@ function useScreenRatio(): number {
  * Two photographs filling whatever box they are given, with everything else
  * laid over them.
  *
- * The box is split so that as little as possible is cropped: side by side or
- * stacked, whichever suits the screen, with each photograph getting room in
- * proportion to its own shape. Side by side the pair is `a + b` wide for its
- * height, and stacked it is `ab / (a + b)`; the screen is equally far from
- * both when its own ratio is the square root of `ab`.
+ * The box is always split into equal halves, so neither plate looks like the
+ * better one for being bigger. They go side by side or stacked, whichever
+ * crops less: a photograph of ratio `r` fits a half exactly when the screen is
+ * `2r` side by side or `r / 2` stacked, and `r` is midway between those. For
+ * two photographs the midpoint is the square root of their ratios multiplied.
  *
  * The shapes are only known once the photographs have loaded, so neither is
- * shown until both have. Otherwise the split would move under the player.
+ * shown until both have. Otherwise the pair could turn under the player.
  */
 export function PhotoPair({
   round,
@@ -78,7 +78,6 @@ export function PhotoPair({
         const [x, y] = plate.focus ?? [0.5, 0.5];
         const higher = side === correct;
         const revealed = picked !== undefined;
-        const grow = 100 * (sideBySide ? shape[side] : 1 / shape[side]);
 
         return (
           <button
@@ -91,10 +90,10 @@ export function PhotoPair({
               else if (event.detail < 2) onOpen(plate);
             }}
             aria-label={plateLabel(plate, label, revealed)}
-            className={`group relative min-w-0 min-h-0 overflow-hidden text-left ${
+            className={`group relative flex-1 min-w-0 min-h-0 overflow-hidden text-left ${
               revealed ? "cursor-zoom-in" : "cursor-pointer"
             }`}
-            style={{ flex: `${grow} 1 0%`, backgroundColor: "#111111" }}
+            style={{ backgroundColor: "#111111" }}
           >
             <Image
               src={plateSrc(plate.image, "large")}

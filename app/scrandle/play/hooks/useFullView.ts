@@ -10,9 +10,9 @@ const listeners = new Set<() => void>();
 function read(): boolean {
   if (cache !== undefined) return cache;
   try {
-    cache = localStorage.getItem(STORAGE_KEY) === "1";
+    cache = localStorage.getItem(STORAGE_KEY) !== "0";
   } catch {
-    cache = false;
+    cache = true;
   }
   return cache;
 }
@@ -24,9 +24,12 @@ function subscribe(callback: () => void): () => void {
   };
 }
 
-/** Whether this browser last left the game in its full-screen layout. */
+/**
+ * Whether to use the full-screen layout. It is the default; this browser keeps
+ * whichever one it last switched to.
+ */
 export function useFullView() {
-  const full = useSyncExternalStore(subscribe, read, () => false);
+  const full = useSyncExternalStore(subscribe, read, () => true);
 
   const toggle = useCallback(() => {
     cache = !read();
