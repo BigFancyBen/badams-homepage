@@ -27,6 +27,7 @@ import {
 } from "./contests";
 import { flushDigestHeadlines } from "./digest";
 import { findPlayers, mergePlayers } from "./players";
+import { settleParkedCards } from "./settle";
 import { currentWeekly, postWeeklyIfDue } from "./weekly";
 import type { Env, Interaction } from "./types";
 import { verifyDiscordRequest } from "./verify";
@@ -435,6 +436,12 @@ export default {
       }
     } catch (error) {
       await logToDiscord(env, `Classify failed: ${String(error)}`);
+    }
+
+    try {
+      await settleParkedCards(env);
+    } catch (error) {
+      await logToDiscord(env, `Parked card edits failed: ${String(error)}`);
     }
 
     try {

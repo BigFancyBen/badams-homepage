@@ -18,16 +18,46 @@ function apiBase(env: Env): string {
 const READ_ATTEMPTS = 3;
 const READ_RETRY_BASE_MS = 250;
 
+/** How many times a 429 is waited out, and the longest wait worth sitting through. */
+const RATE_LIMIT_RETRIES = 2;
+const RATE_LIMIT_MAX_WAIT_MS = 5000;
+/** Asking on the dot of `retry_after` is sometimes a hair early. */
+const RATE_LIMIT_MARGIN_MS = 100;
+
+/** Carries the status, for callers that treat "not now" and "never" differently. */
+export class DiscordError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** How long a 429 asks us to wait, or null if it does not say. */
+async function rateLimitWait(response: Response): Promise<number | null> {
+  // A clone, because the caller reads the body for its error message.
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as { retry_after?: unknown } | null;
+  const seconds = Number(body?.retry_after ?? response.headers.get("Retry-After") ?? NaN);
+  return Number.isFinite(seconds) ? seconds * 1000 + RATE_LIMIT_MARGIN_MS : null;
+}
+
 /**
  * Discord's edge drops the odd request with a 5xx — "upstream connect error or
  * disconnect/reset before headers" is its proxy failing to reach the API behind
  * it — and an hourly ingest failed whole on one. A second try a moment later
  * almost always lands.
  *
- * **Reads only.** A POST whose reply went missing may well have posted, and a
+ * **Reads only, for a 5xx.** A POST whose reply went missing may well have posted, and a
  * retry would post it twice; a GET can be asked again for free. A 4xx is not
  * retried either: a bad token or a missing channel says the same thing on
  * every attempt.
+ *
+ * A 429 is the exception to both. It says the request was refused, not lost,
+ * and when to ask again — so any method can wait that long and be sent again.
  *
  * Each retry is a subrequest. Ingest reads one page a run, so the worst case
  * is two more against a budget that has room for them.
@@ -36,10 +66,19 @@ async function fetchWithRetry(url: string, init: RequestInit): Promise<Response>
   const method = (init.method ?? "GET").toUpperCase();
   const attempts = method === "GET" ? READ_ATTEMPTS : 1;
 
-  for (let attempt = 0; ; attempt++) {
+  let limited = 0;
+  for (let attempt = 0; ; ) {
     const last = attempt >= attempts - 1;
     try {
       const response = await fetch(url, init);
+      if (response.status === 429 && limited < RATE_LIMIT_RETRIES) {
+        const wait = await rateLimitWait(response);
+        if (wait === null || wait > RATE_LIMIT_MAX_WAIT_MS) return response;
+        await response.body?.cancel();
+        limited++;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        continue;
+      }
       if (response.status < 500 || last) return response;
       // Let go of the failed body so the connection can be reused.
       await response.body?.cancel();
@@ -49,6 +88,7 @@ async function fetchWithRetry(url: string, init: RequestInit): Promise<Response>
     await new Promise((resolve) =>
       setTimeout(resolve, READ_RETRY_BASE_MS * 2 ** attempt)
     );
+    attempt++;
   }
 }
 
@@ -69,8 +109,9 @@ async function botFetch(
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error(
-      `Discord ${init.method ?? "GET"} ${path} → ${response.status}: ${detail.slice(0, 300)}`
+    throw new DiscordError(
+      `Discord ${init.method ?? "GET"} ${path} → ${response.status}: ${detail.slice(0, 300)}`,
+      response.status
     );
   }
   return response;

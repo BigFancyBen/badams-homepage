@@ -45,6 +45,7 @@ import {
   postingHours,
 } from "./posting";
 import { parsePerSlot, postSlotKey, weeklySlotDue } from "./schedule";
+import { settleCard } from "./settle";
 import type { Dish, Env, Matchup } from "./types";
 
 const HOUR = 60 * 60 * 1000;
@@ -475,7 +476,7 @@ async function closeOne(env: Env, matchup: Matchup, now: number): Promise<void> 
     // live on a closed matchup the card looks votable forever, and anyone who
     // clicks gets told voting has closed by a message that gives no sign of it.
     if (matchup.message_id) {
-      await editMessage(
+      await settleCard(
         env,
         matchup.message_id,
         {
@@ -608,7 +609,7 @@ async function postResult(
   // the matchup card itself stays where it is — the result post carries its own
   // card, and blanking this one would leave a bare line of text where the
   // photographs people are being pointed away from used to be.
-  await editMessage(
+  await settleCard(
     env,
     matchup.message_id,
     {
