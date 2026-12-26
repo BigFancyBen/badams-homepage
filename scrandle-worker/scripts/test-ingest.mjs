@@ -19,7 +19,7 @@
 import assert from "node:assert/strict";
 import { takeWholeMessages } from "../src/batching.ts";
 import { retryWrite } from "../src/db.ts";
-import { fetchMessages, postMessage } from "../src/discord.ts";
+import { editMessage, fetchMessages, postMessage } from "../src/discord.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -198,6 +198,35 @@ console.log("Discord reads");
   };
   await assert.rejects(postMessage(env, { content: "hi" }), /503/);
   check("never retries a write", calls, 1);
+
+  // A 429 was refused rather than lost, so a write can go again too.
+  const limited = (retry_after) =>
+    Response.json({ message: "slow down", retry_after, code: 30046 }, { status: 429 });
+  calls = 0;
+  let bodies = [];
+  globalThis.fetch = async (_url, init) => {
+    calls++;
+    bodies.push(init.body);
+    return calls === 1 ? limited(0.05) : Response.json({ id: "9" });
+  };
+  const started = Date.now();
+  await editMessage(env, "9", { content: "closed" });
+  check("waits out a 429 and sends the edit again", calls, 2);
+  check("for as long as it was told to", Date.now() - started >= 50, true);
+  check("with the same body", bodies[0] === bodies[1], true);
+
+  calls = 0;
+  globalThis.fetch = async () => (calls++, limited(0.01));
+  await assert.rejects(
+    editMessage(env, "9", {}),
+    (error) => error.status === 429 && /slow down/.test(error.message)
+  );
+  check("gives up after two waits, with the reason intact", calls, 3);
+
+  calls = 0;
+  globalThis.fetch = async () => (calls++, limited(600));
+  await assert.rejects(editMessage(env, "9", {}), /429/);
+  check("does not sit through a long wait", calls, 1);
 
   globalThis.fetch = realFetch;
 }

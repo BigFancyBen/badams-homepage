@@ -3,7 +3,6 @@ import {
   WIN,
   allowedMentions,
   ballotEmbed,
-  editMessage,
   escapeMarkdown,
   messageUrl,
   sourceLink,
@@ -30,6 +29,7 @@ import { dishUrl, photoUpload } from "./images";
 import { pickOne, type Category } from "./matchmaking";
 import { closesAt, postingHours } from "./posting";
 import { parseWeekdays, postSlotKey, weeklySlotDue } from "./schedule";
+import { settleCard } from "./settle";
 import type { Contest, ContestEntry, Dish, Env } from "./types";
 
 /**
@@ -338,7 +338,7 @@ async function openVoting(env: Env, contest: Contest, now: number): Promise<void
   // than "below": a day of writing means a day of channel traffic between the
   // two, and "below" is only true for whoever was reading at the time.
   if (contest.submit_message_id) {
-    await editMessage(
+    await settleCard(
       env,
       contest.submit_message_id,
       {
@@ -368,7 +368,7 @@ async function abandon(
     .run();
 
   if (contest.submit_message_id) {
-    await editMessage(
+    await settleCard(
       env,
       contest.submit_message_id,
       {
@@ -601,7 +601,7 @@ async function postResult(
 
   // Content and components only, so the photograph stays on the ballot and the
   // numbered captions the buttons referred to stay readable underneath it.
-  await editMessage(
+  await settleCard(
     env,
     contest.vote_message_id,
     {

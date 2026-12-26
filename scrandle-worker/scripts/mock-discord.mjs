@@ -5,6 +5,9 @@ import { writeFileSync } from "node:fs";
 
 const sent = [];
 let nextId = 1000;
+// Edits still to be refused, and the message ids of the ones that landed.
+let refusals = 0;
+const landedEdits = [];
 
 // Port is overridable so two worktrees can run the harness at once — several
 // checkouts of this repo on one machine is the normal case, and a hardcoded
@@ -72,6 +75,18 @@ createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
+    // Controls for test-settle.mjs, not part of Discord.
+    if (req.url.startsWith("/__refuse-edits/")) {
+      refusals = Number(req.url.split("/").pop());
+      res.end();
+      return;
+    }
+    if (req.url === "/__edits") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(landedEdits));
+      return;
+    }
+
     const payload = payloadOf(req, body);
     sent.push({
       method: req.method,
@@ -129,7 +144,21 @@ createServer((req, res) => {
       );
       return;
     }
+    if (req.method === "PATCH" && refusals > 0) {
+      refusals--;
+      res.writeHead(429, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          message: "Maximum number of edits to messages older than 1 hour reached.",
+          retry_after: 0.05,
+          global: false,
+          code: 30046,
+        })
+      );
+      return;
+    }
     if (req.method === "PATCH") {
+      landedEdits.push(req.url.split("/").pop());
       const { embeds } = payload;
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ id: "edited", embeds: resolvedEmbeds(embeds) }));

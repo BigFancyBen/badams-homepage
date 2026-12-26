@@ -46,6 +46,7 @@ import {
 import { postDrawnPair } from "./matchups";
 import { closesAt, postingHours } from "./posting";
 import { parseWeekdays, postSlotKey, weeklySlotDue } from "./schedule";
+import { settleCard } from "./settle";
 import type { Dish, Env, Round, RoundDish } from "./types";
 
 /**
@@ -568,7 +569,7 @@ async function closeOne(env: Env, round: Round, now: number): Promise<void> {
       .run();
 
     if (round.message_id) {
-      await editMessage(
+      await settleCard(
         env,
         round.message_id,
         {
@@ -688,7 +689,7 @@ async function closeOne(env: Env, round: Round, now: number): Promise<void> {
 
   if (round.message_id) {
     // Content and components only, so the ballot card stays under the pointer.
-    await editMessage(
+    await settleCard(
       env,
       round.message_id,
       {

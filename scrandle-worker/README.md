@@ -296,6 +296,12 @@ conversation. Editing is a real call to Discord, so both need the mock running
 (below) with `DISCORD_API_BASE` pointed at it; without it they are skipped, and
 the worker correctly falls back to sending a fresh message every time.
 
+### Testing refused card edits
+
+`npm run test:settle` closes five matchups while the mock refuses every edit,
+and checks that the results still post and the cards catch up on a later tick.
+It needs the mock and the worker running, set up as below.
+
 ### Testing matchmaking
 
 Pair selection is the hardest part to reason about, and a single round tells
@@ -865,7 +871,10 @@ counted as a second vote.
   The post goes out before the edit. The row is closed by the time either runs
   and cron does not retry, so a failure has to fall on the signposting rather
   than on the reveal; the vote buttons the edit strips are inert anyway,
-  because a click is checked against the row and not the message. A round
+  because a click is checked against the row and not the message. Discord also
+  rations edits to messages over an hour old, which every closing card is, so
+  an edit it refuses is parked in `state` and sent on a later tick
+  (`src/settle.ts`) rather than stopping the closes behind it. A round
   nobody voted in is the one exception — it is edited in place and gets no
   post, since there is nothing to reveal and a new message to say so would be
   the loudest thing the bot did all day.
